@@ -29,3 +29,18 @@ ENV/
 scratch/
 tmp/
 temp/
+
+# Databases — never commit binary DB files; rebuild them from SQL/scripts
+*.db
+*.sqlite
+*.sqlite3
+
+# Notebook & tool caches
+.ipynb_checkpoints/
+.qoder/
+
+# Local / temp outputs
+outputs/
+output/
+team*_output/
+*.out
