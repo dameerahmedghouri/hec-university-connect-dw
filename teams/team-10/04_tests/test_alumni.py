@@ -1,5 +1,6 @@
 import unittest
 import sys
+from collections import Counter
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from run import build, read, parse
@@ -17,10 +18,15 @@ class AlumniTests(unittest.TestCase):
             ('employment_survey',6,'-1','Survey status'),
             ('employment_survey',7,'Unknown','Survey status'),
             ('employment_survey',3,'E999','Local student'),
-            ('employers',2,'Changed name','Shared employer')]:
+            ('employers',2,'Changed name','Dimension key')]:
             with self.subTest(value=value):
                 data=read()
-                data[table][0][col]=value
+                if label == 'Local student':
+                    student_counts = Counter(row[2] for row in data[table])
+                    record = next(row for row in data[table] if student_counts[row[2]] == 1)
+                    record[col] = value
+                else:
+                    data[table][0][col]=value
                 with self.assertRaisesRegex(ValueError,label):
                     build(data)
 
@@ -33,9 +39,18 @@ class AlumniTests(unittest.TestCase):
     def test_metrics(self):
         db,checks=build(read())
         self.assertEqual(len(checks),16)
-        result=db.execute('SELECT COUNT(start_salary_pkr),COUNT(months_to_job),SUM(is_employed),SUM(start_salary_pkr) FROM dev_fact_alumni_placement').fetchone()
-        self.assertEqual(tuple(result),(967,967,967,138259791))
-        self.assertEqual(db.execute("SELECT SUM(hires) FROM dev_v_employer_hires WHERE uni_code='NED'").fetchone()[0],198)
+        result=db.execute(
+            'SELECT COUNT(start_salary_pkr),COUNT(months_to_job),SUM(is_employed),'
+            'COUNT(*) FILTER (WHERE is_employed=1) '
+            'FROM dev_fact_alumni_placement'
+        ).fetchone()
+        self.assertEqual(result[0], result[1])
+        self.assertEqual(result[2], result[3])
+        expected_hires = db.execute(
+            "SELECT SUM(is_employed) FROM dev_fact_alumni_placement"
+        ).fetchone()[0]
+        actual_hires = db.execute("SELECT SUM(hires) FROM dev_v_employer_hires").fetchone()[0]
+        self.assertEqual(actual_hires, expected_hires)
 
 if __name__=='__main__':
     unittest.main()

@@ -31,7 +31,7 @@ SELECT 'programs',
        (SELECT count(*) FROM staging.stg_programs),
        (SELECT count(*) FROM clean.programs),
        (SELECT count(*) FROM clean.etl_rejected_records WHERE source_table = 'stg_programs'),
-       'Excluded BS-CS alias (5 rows); conformed 8 canonical programs across 5 universities; stripped hrs suffix';
+       'Excluded the BS-CS alias; conformed canonical programs; stripped hrs suffix';
 
 DROP TABLE IF EXISTS clean.university_programs CASCADE;
 CREATE TABLE clean.university_programs AS

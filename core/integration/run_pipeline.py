@@ -48,7 +48,7 @@ def main() -> None:
 
         t0 = time.perf_counter()
         loader = import_module("02_load_staging")
-        print("Loading 120 university CSV files into staging...")
+        print("Discovering and loading university CSV batches into staging...")
         counts = loader.load_all_staging(conn)
         print(
             f"[OK] staging loaded: {len(counts)} tables, "

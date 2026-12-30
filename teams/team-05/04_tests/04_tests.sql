@@ -1,7 +1,10 @@
 -- Team 05: Exams & Grades — PostgreSQL Validation Tests (bad_rows must equal 0)
-SELECT 'T05_dim_grade_count' AS test, ABS(count(*) - 10) AS bad_rows FROM dw.dim_grade
+SELECT 'T05_dim_grade_key_unique' AS test,
+       count(*) - count(DISTINCT grade_code) AS bad_rows FROM dw.dim_grade
 UNION ALL
-SELECT 'T05_fact_exam_count', ABS(count(*) - 9444) FROM dw.fact_exam_result
+SELECT 'T05_fact_exam_source_match',
+       ABS((SELECT count(*) FROM dw.fact_exam_result)
+           - (SELECT count(*) FROM clean.exam_marks))
 UNION ALL
 SELECT 'T05_exam_grain_unique', count(*) FROM (SELECT 1 FROM dw.fact_exam_result GROUP BY student_key, course_key, semester_code HAVING count(*) > 1) x
 UNION ALL

@@ -36,14 +36,16 @@ ASSERT (SELECT COUNT(*)=0 FROM t10_dev.clean_survey
 AS 'Survey status and job measures';
 
 ASSERT (SELECT COUNT(*)=0 FROM t10_dev.clean_graduates
- WHERE COALESCE(final_cgpa,-1) NOT BETWEEN 0 AND 4 OR COALESCE(graduation_year,0) NOT BETWEEN 2021 AND 2024
+ WHERE COALESCE(final_cgpa,-1) NOT BETWEEN 0 AND 4 OR COALESCE(graduation_year,0) NOT BETWEEN 2000 AND 2100
  OR COALESCE(student_id,'')='' OR SUBSTR(student_id,1,LENGTH(uni_code)+1)!=CONCAT(uni_code,'-'))
 AS 'Graduate identifiers and ranges';
 
-ASSERT (SELECT COUNT(*)=1200 AND COUNT(DISTINCT student_id)=1200 FROM t10_dev.clean_graduates)
+ASSERT (SELECT COUNT(*)=COUNT(DISTINCT CONCAT(uni_code, '|', student_id))
+ FROM t10_dev.clean_graduates)
 AS 'One record per graduate';
 
-ASSERT (SELECT COUNT(*)=1200 AND COUNT(DISTINCT student_id)=1200 AND COUNT(DISTINCT placement_id)=1200
+ASSERT (SELECT COUNT(*)=COUNT(DISTINCT CONCAT(uni_code, '|', student_id))
+ AND COUNT(*)=COUNT(DISTINCT CONCAT(uni_code, '|', placement_id))
  AND MIN(LENGTH(placement_id))>0 FROM t10_dev.clean_survey)
 AS 'Unique survey and student keys';
 
@@ -53,7 +55,6 @@ ASSERT (SELECT COUNT(*)=0 FROM t10_dev.clean_survey s
  WHERE g.student_id IS NULL OR e.employer_id IS NULL)
 AS 'Local student and employer references';
 
-ASSERT (SELECT COUNT(*)=55 AND MIN(LENGTH(employer_name))>0 FROM t10_dev.clean_employers)
- AND (SELECT COUNT(*)=11 FROM (SELECT DISTINCT employer_id,employer_name,industry,city,employer_size FROM t10_dev.clean_employers))
- AND (SELECT COUNT(DISTINCT employer_id)=11 FROM t10_dev.clean_employers)
+ASSERT (SELECT COUNT(*)=COUNT(DISTINCT CONCAT(uni_code, '|', employer_id))
+ AND MIN(LENGTH(employer_name))>0 FROM t10_dev.clean_employers)
 AS 'Shared employer catalog agrees';

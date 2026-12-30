@@ -1,7 +1,10 @@
 -- Team 04: Course Enrolment — PostgreSQL Validation Tests (bad_rows must equal 0)
-SELECT 'T04_dim_course_count' AS test, ABS(count(*) - 11) AS bad_rows FROM dw.dim_course
+SELECT 'T04_dim_course_key_unique' AS test,
+       count(*) - count(DISTINCT course_code) AS bad_rows FROM dw.dim_course
 UNION ALL
-SELECT 'T04_fact_enrollment_count', ABS(count(*) - 10000) FROM dw.fact_enrollment
+SELECT 'T04_fact_enrollment_source_match',
+       ABS((SELECT count(*) FROM dw.fact_enrollment)
+           - (SELECT count(*) FROM clean.enrollments))
 UNION ALL
 SELECT 'T04_attendance_range', count(*) FROM dw.fact_enrollment WHERE attendance_percent < 0 OR attendance_percent > 100
 UNION ALL

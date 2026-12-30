@@ -63,12 +63,12 @@ than assuming branch names guarantee synchronization.
 
 ## Known blockers and historical material
 
-The committed `main` snapshot inspected for the current audit has
-`DROP TABLE ... CASCADE` statements in the shared-dimension script, and the
-Team 07 legacy model also drops shared dimensions. Treat these as release
-blockers until a non-destructive change is reviewed, merged, and tested.
-Team 01's standalone student-dimension script is also not safe to run against
-the shared warehouse.
+The pending core integration change removes shared-dimension table drops from
+`core/dimensions/04_shared_dimensions.sql` and uses persistent DDL/upserts.
+That change has not been verified in a Neon-backed recurring run. Team 07's
+legacy model and Team 01's standalone student-dimension script still drop
+shared dimensions; treat those scripts as excluded from the production run
+order until fixed or isolated.
 
 Some team SQL and local runners originated as BigQuery/SQLite work. They are
 not automatically production-compatible because the repository now targets

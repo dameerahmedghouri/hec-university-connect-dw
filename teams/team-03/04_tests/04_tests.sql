@@ -1,7 +1,11 @@
 -- Team 03: Faculty Directory — PostgreSQL Validation Tests (bad_rows must equal 0)
-SELECT 'T03_dim_faculty_count' AS test, ABS(count(*) - 150) AS bad_rows FROM dw.dim_faculty
+SELECT 'T03_dim_faculty_source_match' AS test,
+       ABS((SELECT count(*) FROM dw.dim_faculty)
+           - (SELECT count(DISTINCT faculty_id) FROM clean.faculty)) AS bad_rows
 UNION ALL
-SELECT 'T03_fact_faculty_year_count', ABS(count(*) - 450) FROM dw.fact_faculty_year
+SELECT 'T03_fact_faculty_year_source_match',
+       ABS((SELECT count(*) FROM dw.fact_faculty_year)
+           - (SELECT count(*) FROM clean.faculty_yearly))
 UNION ALL
 SELECT 'T03_faculty_id_format', count(*) FROM dw.dim_faculty f JOIN dw.dim_university u ON u.university_key = f.university_key WHERE f.faculty_id !~ '^[A-Z]+-F-[0-9]{4}$' OR split_part(f.faculty_id, '-', 1) <> u.uni_code
 UNION ALL

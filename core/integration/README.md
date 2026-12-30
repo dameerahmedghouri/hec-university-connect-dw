@@ -5,10 +5,11 @@ university datasets discovered under the raw source roots across **Core + Teams
 01–10**. University count and source-file count are data-driven.
 
 See the root [INTEGRATION_FLOW.md](../../INTEGRATION_FLOW.md) for the HEC
-reviewer runbook, team ownership, Power BI connection, and blockers. The
-committed shared-dimension SQL currently has destructive drops; do not treat
-recurring Neon execution as release-safe until those are removed and rerun
-validation is reviewed.
+reviewer runbook, team ownership, Power BI connection, and release status. The
+pending core SQL changes remove shared-dimension table drops and use
+persistent DDL/upserts. Neon-backed recurring execution still requires
+end-to-end verification; Team 01 and Team 07 legacy scripts with shared
+dimension drops are not part of the production run order.
 
 ## Architecture (Exact Official 23-Table DW Spec)
 

@@ -1,9 +1,9 @@
 # Live and Recurring University Ingestion
 
 > The root [INTEGRATION_FLOW.md](../INTEGRATION_FLOW.md) is the current HEC
-> review runbook and release-status source of truth. This document explains
-> ingestion behavior; it does not certify the currently committed SQL as safe
-> for repeated execution.
+> review runbook and release-status source of truth. Core shared-dimension SQL
+> now uses persistent DDL/upserts in the pending integration change, but a
+> Neon-backed recurring-run validation has not yet been completed.
 
 ## HEC review summary
 
@@ -126,10 +126,12 @@ The example omits the other domain staging tables for readability; production
 `source_codes` includes each. The business invariant is a natural-key upsert,
 not the spelling or number of universities.
 
-**Important release caveat:** the committed `main` version inspected for the
-current review has shared-dimension `DROP TABLE ... CASCADE` statements. A
-non-destructive replacement is required and must be tested before recurring
-execution against persistent Neon data is considered safe.
+**Important release caveat:** the prior committed version had shared-dimension
+`DROP TABLE ... CASCADE` statements; the pending core integration change
+removes those table drops. Team 01 and Team 07 legacy scripts still contain
+shared-dimension drops and must remain excluded from the production pipeline.
+Verify the updated pipeline on a safe Neon test database before relying on
+recurring execution against persistent data.
 
 The corresponding automated check is data-driven: collect distinct normalized
 codes from the staging tables, left-join `dw.dim_university`, and require zero

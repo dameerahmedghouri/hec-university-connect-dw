@@ -3,6 +3,7 @@
 -- Step 05: Domain Dimensions, Fact Tables, Bridge & Analytical Views (dw)
 -- =============================================================================
 -- Exact official spec: 12 dimensions + 10 facts + 1 bridge = 23 base tables.
+-- Persistent tables use natural/grain-key upserts for recurring loads.
 --   5 shared dimensions (in 04_shared_dimensions.sql)
 --   7 domain dimensions (here)
 --  10 fact tables (here)
@@ -15,7 +16,7 @@
 -- =============================================================================
 
 -- Team 04: Courses (11 canonical courses)
-CREATE TABLE dw.dim_course (
+CREATE TABLE IF NOT EXISTS dw.dim_course (
     course_key      INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     course_code     VARCHAR(20)  NOT NULL UNIQUE,
     course_name     VARCHAR(150) NOT NULL,
@@ -37,10 +38,16 @@ SELECT DISTINCT ON (cs.course_code)
     cs.semester_level
 FROM clean.course_sections cs
 JOIN dw.dim_program p ON p.program_code = cs.program_code
-ORDER BY cs.course_code, cs.uni_code;
+ORDER BY cs.course_code, cs.uni_code
+ON CONFLICT (course_code) DO UPDATE
+SET course_name = EXCLUDED.course_name,
+    program_key = EXCLUDED.program_key,
+    credit_hours = EXCLUDED.credit_hours,
+    course_type = EXCLUDED.course_type,
+    semester_level = EXCLUDED.semester_level;
 
 -- Team 05: Grade Scale (10 grades: A+..F)
-CREATE TABLE dw.dim_grade (
+CREATE TABLE IF NOT EXISTS dw.dim_grade (
     grade_key      SMALLINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     grade_code     VARCHAR(10)  NOT NULL UNIQUE,
     min_marks      SMALLINT     NOT NULL,
@@ -52,10 +59,15 @@ CREATE TABLE dw.dim_grade (
 INSERT INTO dw.dim_grade (grade_code, min_marks, max_marks, grade_points, result_status)
 SELECT grade_code, min_marks, max_marks, grade_points, result_status
 FROM clean.grade_scale
-ORDER BY min_marks DESC;
+ORDER BY min_marks DESC
+ON CONFLICT (grade_code) DO UPDATE
+SET min_marks = EXCLUDED.min_marks,
+    max_marks = EXCLUDED.max_marks,
+    grade_points = EXCLUDED.grade_points,
+    result_status = EXCLUDED.result_status;
 
 -- Team 06: Fee Types (6 types)
-CREATE TABLE dw.dim_fee_type (
+CREATE TABLE IF NOT EXISTS dw.dim_fee_type (
     fee_type_key   SMALLINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     fee_type_id    VARCHAR(10)  NOT NULL UNIQUE,
     fee_type_name  VARCHAR(100) NOT NULL,
@@ -66,10 +78,14 @@ CREATE TABLE dw.dim_fee_type (
 INSERT INTO dw.dim_fee_type (fee_type_id, fee_type_name, fee_category, is_refundable)
 SELECT fee_type_id, fee_type_name, fee_category, is_refundable
 FROM clean.fee_types
-ORDER BY fee_type_id;
+ORDER BY fee_type_id
+ON CONFLICT (fee_type_id) DO UPDATE
+SET fee_type_name = EXCLUDED.fee_type_name,
+    fee_category = EXCLUDED.fee_category,
+    is_refundable = EXCLUDED.is_refundable;
 
 -- Team 07: Scholarships (8 schemes)
-CREATE TABLE dw.dim_scholarship (
+CREATE TABLE IF NOT EXISTS dw.dim_scholarship (
     scholarship_key   INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     scholarship_id    VARCHAR(10)   NOT NULL UNIQUE,
     scholarship_name  VARCHAR(150)  NOT NULL,
@@ -83,10 +99,15 @@ INSERT INTO dw.dim_scholarship (
 )
 SELECT scholarship_id, scholarship_name, scholarship_type, funder, max_amount_pkr
 FROM clean.scholarship_programs
-ORDER BY scholarship_id;
+ORDER BY scholarship_id
+ON CONFLICT (scholarship_id) DO UPDATE
+SET scholarship_name = EXCLUDED.scholarship_name,
+    scholarship_type = EXCLUDED.scholarship_type,
+    funder = EXCLUDED.funder,
+    max_amount_pkr = EXCLUDED.max_amount_pkr;
 
 -- Team 08: Journals (10 journals)
-CREATE TABLE dw.dim_journal (
+CREATE TABLE IF NOT EXISTS dw.dim_journal (
     journal_key   INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     journal_id    VARCHAR(10)  NOT NULL UNIQUE,
     journal_name  VARCHAR(200) NOT NULL,
@@ -98,10 +119,15 @@ CREATE TABLE dw.dim_journal (
 INSERT INTO dw.dim_journal (journal_id, journal_name, publisher, country, quartile)
 SELECT journal_id, journal_name, publisher, country, quartile
 FROM clean.journals
-ORDER BY journal_id;
+ORDER BY journal_id
+ON CONFLICT (journal_id) DO UPDATE
+SET journal_name = EXCLUDED.journal_name,
+    publisher = EXCLUDED.publisher,
+    country = EXCLUDED.country,
+    quartile = EXCLUDED.quartile;
 
 -- Team 09: Facility Types (8 types)
-CREATE TABLE dw.dim_facility_type (
+CREATE TABLE IF NOT EXISTS dw.dim_facility_type (
     facility_type_key   SMALLINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     facility_type_id    VARCHAR(10)  NOT NULL UNIQUE,
     facility_type_name  VARCHAR(120) NOT NULL,
@@ -114,10 +140,14 @@ INSERT INTO dw.dim_facility_type (
 )
 SELECT facility_type_id, facility_type_name, facility_group, unit_name
 FROM clean.facility_types
-ORDER BY facility_type_id;
+ORDER BY facility_type_id
+ON CONFLICT (facility_type_id) DO UPDATE
+SET facility_type_name = EXCLUDED.facility_type_name,
+    facility_group = EXCLUDED.facility_group,
+    unit_name = EXCLUDED.unit_name;
 
 -- Team 10: Employers (11 employers incl. E000 Not Employed)
-CREATE TABLE dw.dim_employer (
+CREATE TABLE IF NOT EXISTS dw.dim_employer (
     employer_key   INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     employer_id    VARCHAR(10)  NOT NULL UNIQUE,
     employer_name  VARCHAR(150) NOT NULL,
@@ -129,7 +159,12 @@ CREATE TABLE dw.dim_employer (
 INSERT INTO dw.dim_employer (employer_id, employer_name, industry, city, employer_size)
 SELECT employer_id, employer_name, industry, city, employer_size
 FROM clean.employers
-ORDER BY employer_id;
+ORDER BY employer_id
+ON CONFLICT (employer_id) DO UPDATE
+SET employer_name = EXCLUDED.employer_name,
+    industry = EXCLUDED.industry,
+    city = EXCLUDED.city,
+    employer_size = EXCLUDED.employer_size;
 
 -- =============================================================================
 -- PART B: 10 FACT TABLES + 1 BRIDGE TABLE
@@ -140,7 +175,7 @@ ORDER BY employer_id;
 --    Stores applicant demographics directly because source APP-UNI-NNNNN IDs
 --    have no cross-walk column to operational UNI-YY-NNNNN student_ids.
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.fact_admission (
+CREATE TABLE IF NOT EXISTS dw.fact_admission (
     admission_key       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     applicant_id        VARCHAR(25)  NOT NULL UNIQUE,
     full_name           VARCHAR(120) NOT NULL,
@@ -182,16 +217,30 @@ SELECT
 FROM clean.applicants a
 JOIN clean.admission_status s  ON s.applicant_id = a.applicant_id
 JOIN dw.dim_university u       ON u.uni_code = a.uni_code
-JOIN dw.dim_program p          ON p.program_code = a.program_code;
+JOIN dw.dim_program p          ON p.program_code = a.program_code
+ON CONFLICT (applicant_id) DO UPDATE
+SET full_name = EXCLUDED.full_name,
+    gender = EXCLUDED.gender,
+    dob_date_key = EXCLUDED.dob_date_key,
+    home_city = EXCLUDED.home_city,
+    home_province = EXCLUDED.home_province,
+    home_area_type = EXCLUDED.home_area_type,
+    university_key = EXCLUDED.university_key,
+    program_key = EXCLUDED.program_key,
+    admission_date_key = EXCLUDED.admission_date_key,
+    admission_status = EXCLUDED.admission_status,
+    is_admitted = EXCLUDED.is_admitted,
+    merit_no = EXCLUDED.merit_no,
+    entry_test_marks = EXCLUDED.entry_test_marks;
 
-CREATE INDEX ix_fact_adm_uni  ON dw.fact_admission(university_key);
-CREATE INDEX ix_fact_adm_prog ON dw.fact_admission(program_key);
-CREATE INDEX ix_fact_adm_date ON dw.fact_admission(admission_date_key);
+CREATE INDEX IF NOT EXISTS ix_fact_adm_uni  ON dw.fact_admission(university_key);
+CREATE INDEX IF NOT EXISTS ix_fact_adm_prog ON dw.fact_admission(program_key);
+CREATE INDEX IF NOT EXISTS ix_fact_adm_date ON dw.fact_admission(admission_date_key);
 
 -- -----------------------------------------------------------------------------
 -- 2. Team 02: fact_program_offering (Grain: 1 row per university x program x year)
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.fact_program_offering (
+CREATE TABLE IF NOT EXISTS dw.fact_program_offering (
     offering_key     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     university_key   INT      NOT NULL REFERENCES dw.dim_university(university_key),
     program_key      INT      NOT NULL REFERENCES dw.dim_program(program_key),
@@ -214,15 +263,19 @@ SELECT
     up.courses_offered
 FROM clean.university_programs up
 JOIN dw.dim_university u ON u.uni_code = up.uni_code
-JOIN dw.dim_program p    ON p.program_code = up.program_code;
+JOIN dw.dim_program p    ON p.program_code = up.program_code
+ON CONFLICT (university_key, program_key, academic_year) DO UPDATE
+SET seats = EXCLUDED.seats,
+    enrolled_count = EXCLUDED.enrolled_count,
+    courses_offered = EXCLUDED.courses_offered;
 
-CREATE INDEX ix_fact_po_uni  ON dw.fact_program_offering(university_key);
-CREATE INDEX ix_fact_po_prog ON dw.fact_program_offering(program_key);
+CREATE INDEX IF NOT EXISTS ix_fact_po_uni  ON dw.fact_program_offering(university_key);
+CREATE INDEX IF NOT EXISTS ix_fact_po_prog ON dw.fact_program_offering(program_key);
 
 -- -----------------------------------------------------------------------------
 -- 3. Team 03: fact_faculty_year (Grain: 1 row per faculty x year)
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.fact_faculty_year (
+CREATE TABLE IF NOT EXISTS dw.fact_faculty_year (
     faculty_year_key  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     faculty_year_id   VARCHAR(25)   NOT NULL UNIQUE,
     faculty_key       INT           NOT NULL REFERENCES dw.dim_faculty(faculty_key),
@@ -248,15 +301,22 @@ SELECT
     fy.years_experience
 FROM clean.faculty_yearly fy
 JOIN dw.dim_faculty f    ON f.faculty_id = fy.faculty_id
-JOIN dw.dim_university u ON u.uni_code = fy.uni_code;
+JOIN dw.dim_university u ON u.uni_code = fy.uni_code
+ON CONFLICT (faculty_year_id) DO UPDATE
+SET faculty_key = EXCLUDED.faculty_key,
+    university_key = EXCLUDED.university_key,
+    academic_year = EXCLUDED.academic_year,
+    salary_pkr = EXCLUDED.salary_pkr,
+    courses_taught = EXCLUDED.courses_taught,
+    years_experience = EXCLUDED.years_experience;
 
-CREATE INDEX ix_fact_fy_uni ON dw.fact_faculty_year(university_key);
-CREATE INDEX ix_fact_fy_fac ON dw.fact_faculty_year(faculty_key);
+CREATE INDEX IF NOT EXISTS ix_fact_fy_uni ON dw.fact_faculty_year(university_key);
+CREATE INDEX IF NOT EXISTS ix_fact_fy_fac ON dw.fact_faculty_year(faculty_key);
 
 -- -----------------------------------------------------------------------------
 -- 4. Team 04: fact_enrollment (Grain: 1 row per enrollment / student x section)
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.fact_enrollment (
+CREATE TABLE IF NOT EXISTS dw.fact_enrollment (
     enrollment_key          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     enrollment_id           VARCHAR(25)  NOT NULL UNIQUE,
     section_id              VARCHAR(25)  NOT NULL,
@@ -296,17 +356,29 @@ JOIN dw.dim_student s         ON s.student_id = e.student_id
 JOIN dw.dim_university u      ON u.uni_code = e.uni_code
 JOIN dw.dim_course c          ON c.course_code = cs.course_code
 JOIN dw.dim_program p         ON p.program_code = cs.program_code
-JOIN dw.dim_faculty f         ON f.faculty_id = cs.faculty_id;
+JOIN dw.dim_faculty f         ON f.faculty_id = cs.faculty_id
+ON CONFLICT (enrollment_id) DO UPDATE
+SET section_id = EXCLUDED.section_id,
+    student_key = EXCLUDED.student_key,
+    university_key = EXCLUDED.university_key,
+    course_key = EXCLUDED.course_key,
+    program_key = EXCLUDED.program_key,
+    faculty_key = EXCLUDED.faculty_key,
+    enroll_date_key = EXCLUDED.enroll_date_key,
+    semester_code = EXCLUDED.semester_code,
+    credit_hours = EXCLUDED.credit_hours,
+    attendance_percent = EXCLUDED.attendance_percent,
+    attendance_capped_flag = EXCLUDED.attendance_capped_flag;
 
-CREATE INDEX ix_fact_enr_stu    ON dw.fact_enrollment(student_key);
-CREATE INDEX ix_fact_enr_uni    ON dw.fact_enrollment(university_key);
-CREATE INDEX ix_fact_enr_course ON dw.fact_enrollment(course_key);
-CREATE INDEX ix_fact_enr_fac    ON dw.fact_enrollment(faculty_key);
+CREATE INDEX IF NOT EXISTS ix_fact_enr_stu    ON dw.fact_enrollment(student_key);
+CREATE INDEX IF NOT EXISTS ix_fact_enr_uni    ON dw.fact_enrollment(university_key);
+CREATE INDEX IF NOT EXISTS ix_fact_enr_course ON dw.fact_enrollment(course_key);
+CREATE INDEX IF NOT EXISTS ix_fact_enr_fac    ON dw.fact_enrollment(faculty_key);
 
 -- -----------------------------------------------------------------------------
 -- 5. Team 05: fact_exam_result (Grain: 1 row per student x course x semester)
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.fact_exam_result (
+CREATE TABLE IF NOT EXISTS dw.fact_exam_result (
     result_key           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     result_id            VARCHAR(25)  NOT NULL UNIQUE,
     student_key          INT          NOT NULL REFERENCES dw.dim_student(student_key),
@@ -354,17 +426,31 @@ FROM clean.exam_marks em
 JOIN dw.dim_student s    ON s.student_id = em.student_id
 JOIN dw.dim_university u ON u.uni_code = em.uni_code
 JOIN dw.dim_course c     ON c.course_code = em.course_code
-JOIN dw.dim_grade g      ON floor(em.total_marks) BETWEEN g.min_marks AND g.max_marks;
+JOIN dw.dim_grade g      ON floor(em.total_marks) BETWEEN g.min_marks AND g.max_marks
+ON CONFLICT (student_key, course_key, semester_code) DO UPDATE
+SET result_id = EXCLUDED.result_id,
+    university_key = EXCLUDED.university_key,
+    program_key = EXCLUDED.program_key,
+    exam_date_key = EXCLUDED.exam_date_key,
+    grade_key = EXCLUDED.grade_key,
+    midterm_marks = EXCLUDED.midterm_marks,
+    final_marks = EXCLUDED.final_marks,
+    assignment_marks = EXCLUDED.assignment_marks,
+    total_marks = EXCLUDED.total_marks,
+    grade_points = EXCLUDED.grade_points,
+    pass_flag = EXCLUDED.pass_flag,
+    midterm_capped_flag = EXCLUDED.midterm_capped_flag,
+    final_absent_flag = EXCLUDED.final_absent_flag;
 
-CREATE INDEX ix_fact_exam_stu    ON dw.fact_exam_result(student_key);
-CREATE INDEX ix_fact_exam_uni    ON dw.fact_exam_result(university_key);
-CREATE INDEX ix_fact_exam_course ON dw.fact_exam_result(course_key);
-CREATE INDEX ix_fact_exam_grade  ON dw.fact_exam_result(grade_key);
+CREATE INDEX IF NOT EXISTS ix_fact_exam_stu    ON dw.fact_exam_result(student_key);
+CREATE INDEX IF NOT EXISTS ix_fact_exam_uni    ON dw.fact_exam_result(university_key);
+CREATE INDEX IF NOT EXISTS ix_fact_exam_course ON dw.fact_exam_result(course_key);
+CREATE INDEX IF NOT EXISTS ix_fact_exam_grade  ON dw.fact_exam_result(grade_key);
 
 -- -----------------------------------------------------------------------------
 -- 6. Team 06: fact_fee_payment (Grain: 1 row per fee challan)
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.fact_fee_payment (
+CREATE TABLE IF NOT EXISTS dw.fact_fee_payment (
     fee_payment_key   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     challan_no        VARCHAR(25)   NOT NULL UNIQUE,
     payment_id        VARCHAR(25),
@@ -404,17 +490,30 @@ FROM clean.fee_challans fc
 LEFT JOIN clean.bank_payments bp ON bp.challan_no = fc.challan_no
 JOIN dw.dim_student s            ON s.student_id = fc.student_id
 JOIN dw.dim_university u         ON u.uni_code = fc.uni_code
-JOIN dw.dim_fee_type ft          ON ft.fee_type_id = fc.fee_type_id;
+JOIN dw.dim_fee_type ft          ON ft.fee_type_id = fc.fee_type_id
+ON CONFLICT (challan_no) DO UPDATE
+SET payment_id = EXCLUDED.payment_id,
+    student_key = EXCLUDED.student_key,
+    university_key = EXCLUDED.university_key,
+    fee_type_key = EXCLUDED.fee_type_key,
+    due_date_key = EXCLUDED.due_date_key,
+    payment_date_key = EXCLUDED.payment_date_key,
+    semester_code = EXCLUDED.semester_code,
+    bank_name = EXCLUDED.bank_name,
+    is_paid = EXCLUDED.is_paid,
+    amount_due_pkr = EXCLUDED.amount_due_pkr,
+    amount_paid_pkr = EXCLUDED.amount_paid_pkr,
+    outstanding_pkr = EXCLUDED.outstanding_pkr;
 
-CREATE INDEX ix_fact_fee_stu ON dw.fact_fee_payment(student_key);
-CREATE INDEX ix_fact_fee_uni ON dw.fact_fee_payment(university_key);
-CREATE INDEX ix_fact_fee_ft  ON dw.fact_fee_payment(fee_type_key);
+CREATE INDEX IF NOT EXISTS ix_fact_fee_stu ON dw.fact_fee_payment(student_key);
+CREATE INDEX IF NOT EXISTS ix_fact_fee_uni ON dw.fact_fee_payment(university_key);
+CREATE INDEX IF NOT EXISTS ix_fact_fee_ft  ON dw.fact_fee_payment(fee_type_key);
 
 -- -----------------------------------------------------------------------------
 -- 7. Team 07: fact_scholarship_award (Grain: 1 row per scholarship award)
 --    award_status stored as degenerate dimension (no extra dim_award_status).
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.fact_scholarship_award (
+CREATE TABLE IF NOT EXISTS dw.fact_scholarship_award (
     award_key            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     award_id             VARCHAR(25)   NOT NULL UNIQUE,
     student_key          INT           NOT NULL REFERENCES dw.dim_student(student_key),
@@ -444,17 +543,26 @@ SELECT
 FROM clean.scholarship_awards sa
 JOIN dw.dim_student s      ON s.student_id = sa.student_id
 JOIN dw.dim_university u   ON u.uni_code = sa.uni_code
-JOIN dw.dim_scholarship sp ON sp.scholarship_id = sa.scholarship_id;
+JOIN dw.dim_scholarship sp ON sp.scholarship_id = sa.scholarship_id
+ON CONFLICT (award_id) DO UPDATE
+SET student_key = EXCLUDED.student_key,
+    university_key = EXCLUDED.university_key,
+    scholarship_key = EXCLUDED.scholarship_key,
+    award_date_key = EXCLUDED.award_date_key,
+    award_status = EXCLUDED.award_status,
+    is_final_decision = EXCLUDED.is_final_decision,
+    amount_awarded_pkr = EXCLUDED.amount_awarded_pkr,
+    exceeds_program_max = EXCLUDED.exceeds_program_max;
 
-CREATE INDEX ix_fact_sch_stu ON dw.fact_scholarship_award(student_key);
-CREATE INDEX ix_fact_sch_uni ON dw.fact_scholarship_award(university_key);
-CREATE INDEX ix_fact_sch_prg ON dw.fact_scholarship_award(scholarship_key);
-CREATE INDEX ix_fact_sch_dt  ON dw.fact_scholarship_award(award_date_key);
+CREATE INDEX IF NOT EXISTS ix_fact_sch_stu ON dw.fact_scholarship_award(student_key);
+CREATE INDEX IF NOT EXISTS ix_fact_sch_uni ON dw.fact_scholarship_award(university_key);
+CREATE INDEX IF NOT EXISTS ix_fact_sch_prg ON dw.fact_scholarship_award(scholarship_key);
+CREATE INDEX IF NOT EXISTS ix_fact_sch_dt  ON dw.fact_scholarship_award(award_date_key);
 
 -- -----------------------------------------------------------------------------
 -- 8. Team 08: fact_publication & bridge_paper_author
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.fact_publication (
+CREATE TABLE IF NOT EXISTS dw.fact_publication (
     publication_key             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     paper_id                    VARCHAR(25)  NOT NULL UNIQUE,
     university_key              INT          NOT NULL REFERENCES dw.dim_university(university_key),
@@ -483,13 +591,22 @@ SELECT
     pub.author_count
 FROM clean.publications pub
 JOIN dw.dim_university u ON u.uni_code = pub.uni_code
-JOIN dw.dim_journal j    ON j.journal_id = pub.journal_id;
+JOIN dw.dim_journal j    ON j.journal_id = pub.journal_id
+ON CONFLICT (paper_id) DO UPDATE
+SET university_key = EXCLUDED.university_key,
+    journal_key = EXCLUDED.journal_key,
+    publication_date_key = EXCLUDED.publication_date_key,
+    paper_title = EXCLUDED.paper_title,
+    citations_count = EXCLUDED.citations_count,
+    impact_factor = EXCLUDED.impact_factor,
+    missing_impact_factor_flag = EXCLUDED.missing_impact_factor_flag,
+    author_count = EXCLUDED.author_count;
 
-CREATE INDEX ix_fact_pub_uni ON dw.fact_publication(university_key);
-CREATE INDEX ix_fact_pub_jrn ON dw.fact_publication(journal_key);
+CREATE INDEX IF NOT EXISTS ix_fact_pub_uni ON dw.fact_publication(university_key);
+CREATE INDEX IF NOT EXISTS ix_fact_pub_jrn ON dw.fact_publication(journal_key);
 
 -- 1 Bridge Table: M:N publications <-> faculty
-CREATE TABLE dw.bridge_paper_author (
+CREATE TABLE IF NOT EXISTS dw.bridge_paper_author (
     publication_key  BIGINT   NOT NULL REFERENCES dw.fact_publication(publication_key),
     faculty_key      INT      NOT NULL REFERENCES dw.dim_faculty(faculty_key),
     author_order     SMALLINT NOT NULL CHECK (author_order > 0),
@@ -503,12 +620,14 @@ SELECT
     pa.author_order
 FROM clean.paper_authors pa
 JOIN dw.fact_publication fp ON fp.paper_id = pa.paper_id
-JOIN dw.dim_faculty f       ON f.faculty_id = pa.faculty_id;
+JOIN dw.dim_faculty f       ON f.faculty_id = pa.faculty_id
+ON CONFLICT (publication_key, faculty_key) DO UPDATE
+SET author_order = EXCLUDED.author_order;
 
 -- -----------------------------------------------------------------------------
 -- 9. Team 09: fact_facility_snapshot (hostel detail exposed as v_hostel_occupancy)
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.fact_facility_snapshot (
+CREATE TABLE IF NOT EXISTS dw.fact_facility_snapshot (
     snapshot_key       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     snapshot_id        VARCHAR(25) NOT NULL UNIQUE,
     university_key     INT         NOT NULL REFERENCES dw.dim_university(university_key),
@@ -534,12 +653,17 @@ SELECT
     f.occupied
 FROM clean.facilities f
 JOIN dw.dim_university u     ON u.uni_code = f.uni_code
-JOIN dw.dim_facility_type ft ON ft.facility_type_id = f.facility_type_id;
+JOIN dw.dim_facility_type ft ON ft.facility_type_id = f.facility_type_id
+ON CONFLICT (university_key, facility_type_key, snapshot_year) DO UPDATE
+SET snapshot_id = EXCLUDED.snapshot_id,
+    units_available = EXCLUDED.units_available,
+    capacity = EXCLUDED.capacity,
+    occupied = EXCLUDED.occupied;
 
 -- -----------------------------------------------------------------------------
 -- 10. Team 10: fact_alumni_placement (Grain: 1 row per graduate survey response)
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.fact_alumni_placement (
+CREATE TABLE IF NOT EXISTS dw.fact_alumni_placement (
     placement_key      BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     placement_id       VARCHAR(25)   NOT NULL UNIQUE,
     student_key        INT           NOT NULL UNIQUE REFERENCES dw.dim_student(student_key),
@@ -575,10 +699,21 @@ FROM clean.employment_survey es
 JOIN clean.graduates g   ON g.student_id = es.student_id
 JOIN dw.dim_student s    ON s.student_id = es.student_id
 JOIN dw.dim_university u ON u.uni_code = es.uni_code
-JOIN dw.dim_employer e   ON e.employer_id = es.employer_id;
+JOIN dw.dim_employer e   ON e.employer_id = es.employer_id
+ON CONFLICT (student_key) DO UPDATE
+SET placement_id = EXCLUDED.placement_id,
+    university_key = EXCLUDED.university_key,
+    employer_key = EXCLUDED.employer_key,
+    job_start_date_key = EXCLUDED.job_start_date_key,
+    graduation_year = EXCLUDED.graduation_year,
+    final_cgpa = EXCLUDED.final_cgpa,
+    employment_status = EXCLUDED.employment_status,
+    is_employed = EXCLUDED.is_employed,
+    start_salary_pkr = EXCLUDED.start_salary_pkr,
+    months_to_job = EXCLUDED.months_to_job;
 
-CREATE INDEX ix_fact_alum_uni ON dw.fact_alumni_placement(university_key);
-CREATE INDEX ix_fact_alum_emp ON dw.fact_alumni_placement(employer_key);
+CREATE INDEX IF NOT EXISTS ix_fact_alum_uni ON dw.fact_alumni_placement(university_key);
+CREATE INDEX IF NOT EXISTS ix_fact_alum_emp ON dw.fact_alumni_placement(employer_key);
 
 -- =============================================================================
 -- PART C: ANALYTICAL VIEWS

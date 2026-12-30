@@ -27,7 +27,7 @@ CREATE TABLE dw.dim_scholarship_program (
 -- Dimension: University (award_id / student_id ke prefix se bani)
 CREATE TABLE dw.dim_university (
     university_key    INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,  -- surrogate key
-    university_code   VARCHAR(10)  NOT NULL UNIQUE,                  -- KU, MUET, QAU, NED, NUST
+    university_code   TEXT         NOT NULL UNIQUE,
     university_name   VARCHAR(150) NOT NULL,
     city              VARCHAR(50)
 );
@@ -35,7 +35,7 @@ CREATE TABLE dw.dim_university (
 -- Dimension: Student
 CREATE TABLE dw.dim_student (
     student_key       INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,  -- surrogate key
-    student_id        VARCHAR(30) NOT NULL UNIQUE,                   -- business key (KU-22-00582)
+    student_id        VARCHAR(30) NOT NULL UNIQUE,                   -- natural business key
     university_key    INT NOT NULL REFERENCES dw.dim_university(university_key),
     admission_year    SMALLINT NOT NULL CHECK (admission_year BETWEEN 2000 AND 2100)
 );
@@ -66,7 +66,7 @@ CREATE TABLE dw.dim_date (
 -- ---------------------------------------------------------------------
 CREATE TABLE dw.fact_scholarship_award (
     award_key              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,   -- surrogate key
-    award_id               VARCHAR(30) NOT NULL UNIQUE,                       -- degenerate dimension (AW-KU-0001)
+    award_id               VARCHAR(30) NOT NULL UNIQUE,                       -- degenerate dimension
     student_key            INT      NOT NULL REFERENCES dw.dim_student(student_key),
     university_key         INT      NOT NULL REFERENCES dw.dim_university(university_key),
     scholarship_key        INT      NOT NULL REFERENCES dw.dim_scholarship_program(scholarship_key),
@@ -109,14 +109,13 @@ ON CONFLICT (status_name) DO NOTHING;
 
 -- ---------------------------------------------------------------------
 -- 4. LOAD DIMENSION: dim_university (reference data)
---    Names/cities yahan manually diye hain - zarurat ho to edit kar lein.
+--    Codes are discovered from staged awards; add optional registry metadata here
+--    when an authoritative university-name feed is available.
 -- ---------------------------------------------------------------------
 INSERT INTO dw.dim_university (university_code, university_name, city)
-VALUES ('KU',   'University of Karachi',                            'Karachi'),
-       ('MUET', 'Mehran University of Engineering and Technology',  'Jamshoro'),
-       ('QAU',  'Quaid-i-Azam University',                          'Islamabad'),
-       ('NED',  'NED University of Engineering and Technology',     'Karachi'),
-       ('NUST', 'National University of Sciences and Technology',   'Islamabad')
+SELECT DISTINCT upper(btrim(uni_code)), upper(btrim(uni_code)), NULL
+FROM staging.stg_scholarship_awards
+WHERE nullif(btrim(uni_code), '') IS NOT NULL
 ON CONFLICT (university_code) DO NOTHING;
 
 -- ---------------------------------------------------------------------
@@ -159,7 +158,7 @@ SELECT p.*,
     CASE
         WHEN coalesce(p.award_id,'') = ''                                   THEN 'missing award_id'
         WHEN p.dup_seq > 1                                                  THEN 'duplicate award_id'
-        WHEN coalesce(p.student_id,'') !~ '^[A-Z]{2,6}-[0-9]{2}-[0-9]{3,6}$' THEN 'invalid student_id format'
+        WHEN coalesce(p.student_id,'') !~ '^[A-Z]+-[0-9]{2}-[0-9]+$' THEN 'invalid student_id format'
         WHEN NOT EXISTS (SELECT 1 FROM dw.dim_scholarship_program d
                          WHERE d.scholarship_id = p.scholarship_id)         THEN 'unknown scholarship_id'
         WHEN p.amount IS NULL OR p.amount < 0                               THEN 'invalid amount_awarded'

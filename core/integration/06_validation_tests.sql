@@ -40,7 +40,7 @@ WITH tests AS (
                - (SELECT count(*) FROM clean.faculty)
                - (SELECT count(*) FROM clean.etl_rejected_records WHERE source_table = 'stg_faculty'))
     UNION ALL
-    SELECT 'R04', 'Reconcile stg_exam_marks = clean + rejected (9,444)',
+    SELECT 'R04', 'Reconcile stg_exam_marks = clean + rejected',
            ABS((SELECT count(*) FROM staging.stg_exam_marks)
                - (SELECT count(*) FROM clean.exam_marks)
                - (SELECT count(*) FROM clean.etl_rejected_records WHERE source_table = 'stg_exam_marks'))
@@ -56,24 +56,71 @@ WITH tests AS (
 
     -- 2. Expected canonical row counts
     UNION ALL
-    SELECT 'C01', 'dim_university has 5 universities',
-           ABS((SELECT count(*) FROM dw.dim_university) - 5)
+    SELECT 'C01', 'Every staged university has a dimension row',
+           (SELECT count(*) FROM (
+               SELECT DISTINCT upper(btrim(uni_code)) AS uni_code
+               FROM (
+                   SELECT uni_code FROM staging.stg_applicants
+                   UNION ALL SELECT uni_code FROM staging.stg_admission_status
+                   UNION ALL SELECT uni_code FROM staging.stg_programs
+                   UNION ALL SELECT uni_code FROM staging.stg_university_programs
+                   UNION ALL SELECT uni_code FROM staging.stg_faculty
+                   UNION ALL SELECT uni_code FROM staging.stg_faculty_yearly
+                   UNION ALL SELECT uni_code FROM staging.stg_course_sections
+                   UNION ALL SELECT uni_code FROM staging.stg_enrollments
+                   UNION ALL SELECT uni_code FROM staging.stg_exam_marks
+                   UNION ALL SELECT uni_code FROM staging.stg_grade_scale
+                   UNION ALL SELECT uni_code FROM staging.stg_fee_types
+                   UNION ALL SELECT uni_code FROM staging.stg_fee_challans
+                   UNION ALL SELECT uni_code FROM staging.stg_bank_payments
+                   UNION ALL SELECT uni_code FROM staging.stg_scholarship_programs
+                   UNION ALL SELECT uni_code FROM staging.stg_scholarship_awards
+                   UNION ALL SELECT uni_code FROM staging.stg_journals
+                   UNION ALL SELECT uni_code FROM staging.stg_publications
+                   UNION ALL SELECT uni_code FROM staging.stg_paper_authors
+                   UNION ALL SELECT uni_code FROM staging.stg_facility_types
+                   UNION ALL SELECT uni_code FROM staging.stg_facilities
+                   UNION ALL SELECT uni_code FROM staging.stg_hostel_occupancy
+                   UNION ALL SELECT uni_code FROM staging.stg_employers
+                   UNION ALL SELECT uni_code FROM staging.stg_graduates
+                   UNION ALL SELECT uni_code FROM staging.stg_employment_survey
+                   UNION ALL SELECT uni_code FROM staging.stg_university_metadata
+               ) source_rows
+               WHERE nullif(btrim(uni_code), '') IS NOT NULL
+           ) source_codes
+           LEFT JOIN dw.dim_university u USING (uni_code)
+           WHERE u.uni_code IS NULL)
     UNION ALL
-    SELECT 'C02', 'dim_program has 8 canonical programs (no BS-CS)',
-           ABS((SELECT count(*) FROM dw.dim_program) - 8)
+    SELECT 'C02', 'dim_program natural keys are unique and BS-CS alias is excluded',
+           (SELECT count(*) FROM dw.dim_program)
+           - (SELECT count(DISTINCT program_code) FROM dw.dim_program)
            + (SELECT count(*) FROM dw.dim_program WHERE program_code = 'BS-CS')
     UNION ALL
-    SELECT 'C03', 'dim_student has 2,000 enrolled students',
-           ABS((SELECT count(*) FROM dw.dim_student) - 2000)
+    SELECT 'C03', 'dim_student matches distinct source student keys',
+           ABS((SELECT count(*) FROM dw.dim_student)
+               - (SELECT count(DISTINCT student_id) FROM (
+                   SELECT student_id FROM clean.enrollments
+                   UNION ALL SELECT student_id FROM clean.exam_marks
+                   UNION ALL SELECT student_id FROM clean.fee_challans
+                   UNION ALL SELECT student_id FROM clean.scholarship_awards
+                   UNION ALL SELECT student_id FROM clean.graduates
+                   UNION ALL SELECT student_id FROM clean.employment_survey
+               ) source_students))
     UNION ALL
-    SELECT 'C04', 'dim_faculty has 150 faculty members',
-           ABS((SELECT count(*) FROM dw.dim_faculty) - 150)
+    SELECT 'C04', 'dim_faculty matches distinct clean faculty keys',
+           ABS((SELECT count(*) FROM dw.dim_faculty)
+               - (SELECT count(DISTINCT faculty_id) FROM clean.faculty))
     UNION ALL
-    SELECT 'C05', 'fact_admission has 2,600 unique applicants',
-           ABS((SELECT count(*) FROM dw.fact_admission) - 2600)
+    SELECT 'C05', 'fact_admission reconciles to cleaned applications',
+           ABS((SELECT count(*) FROM dw.fact_admission)
+               - (SELECT count(*) FROM clean.applicants a
+                  JOIN clean.admission_status s USING (applicant_id)
+                  JOIN dw.dim_university u ON u.uni_code = a.uni_code
+                  JOIN dw.dim_program p ON p.program_code = a.program_code))
     UNION ALL
-    SELECT 'C06', 'fact_exam_result has 9,444 deduplicated rows',
-           ABS((SELECT count(*) FROM dw.fact_exam_result) - 9444)
+    SELECT 'C06', 'fact_exam_result reconciles to clean exam rows',
+           ABS((SELECT count(*) FROM dw.fact_exam_result)
+               - (SELECT count(*) FROM clean.exam_marks))
 
     -- 3. Grain uniqueness checks
     UNION ALL
@@ -206,10 +253,14 @@ WITH tests AS (
     -- 7. Analytical view smoke checks
     UNION ALL
     SELECT 'V01', 'All 6 analytical views return expected rows',
-           CASE WHEN (SELECT count(*) FROM dw.v_university_executive_summary) = 5
-                 AND (SELECT count(*) FROM dw.v_program_dashboard) = 150
-                 AND (SELECT count(*) FROM dw.v_facility_ratios) = 160
-                 AND (SELECT count(*) FROM dw.v_hostel_occupancy) = 60
+           CASE WHEN (SELECT count(*) FROM dw.v_university_executive_summary)
+                       = (SELECT count(*) FROM dw.dim_university)
+                 AND (SELECT count(*) FROM dw.v_program_dashboard)
+                       = (SELECT count(*) FROM dw.fact_program_offering)
+                 AND (SELECT count(*) FROM dw.v_facility_ratios)
+                       = (SELECT count(*) FROM dw.fact_facility_snapshot)
+                 AND (SELECT count(*) FROM dw.v_hostel_occupancy)
+                       = (SELECT count(*) FROM clean.hostel_occupancy)
                  AND (SELECT count(*) FROM dw.v_fee_collection_summary) > 0
                  AND (SELECT count(*) FROM dw.v_alumni_employment_summary) > 0
                 THEN 0 ELSE 1 END

@@ -21,7 +21,7 @@ INSERT INTO clean.etl_audit_log (table_name, staging_rows, clean_rows, rejected_
 SELECT 'grade_scale',
        (SELECT count(*) FROM staging.stg_grade_scale),
        (SELECT count(*) FROM clean.grade_scale),
-       0, 'Conformed 10 global grade bands across 5 universities';
+       0, 'Conformed global grade bands from source records';
 
 DROP TABLE IF EXISTS clean.exam_marks CASCADE;
 CREATE TABLE clean.exam_marks AS

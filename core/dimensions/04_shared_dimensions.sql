@@ -11,7 +11,7 @@
 --   5. dw.dim_student (2,000 operational enrolled students enriched with graduates)
 -- =============================================================================
 
--- Tear down dependent dw objects safely before rebuilding (full refresh)
+-- Refresh analytical views, preserve warehouse tables and natural-key members
 DROP VIEW IF EXISTS dw.v_alumni_employment_summary CASCADE;
 DROP VIEW IF EXISTS dw.v_fee_collection_summary CASCADE;
 DROP VIEW IF EXISTS dw.v_university_executive_summary CASCADE;
@@ -19,57 +19,85 @@ DROP VIEW IF EXISTS dw.v_program_dashboard CASCADE;
 DROP VIEW IF EXISTS dw.v_facility_ratios CASCADE;
 DROP VIEW IF EXISTS dw.v_hostel_occupancy CASCADE;
 
-DROP TABLE IF EXISTS dw.bridge_paper_author CASCADE;
-DROP TABLE IF EXISTS dw.fact_alumni_placement CASCADE;
-DROP TABLE IF EXISTS dw.fact_hostel_occupancy CASCADE;
-DROP TABLE IF EXISTS dw.fact_facility_snapshot CASCADE;
-DROP TABLE IF EXISTS dw.fact_publication CASCADE;
-DROP TABLE IF EXISTS dw.fact_scholarship_award CASCADE;
-DROP TABLE IF EXISTS dw.fact_fee_payment CASCADE;
-DROP TABLE IF EXISTS dw.fact_exam_result CASCADE;
-DROP TABLE IF EXISTS dw.fact_enrollment CASCADE;
-DROP TABLE IF EXISTS dw.fact_faculty_year CASCADE;
-DROP TABLE IF EXISTS dw.fact_program_offering CASCADE;
-DROP TABLE IF EXISTS dw.fact_admission CASCADE;
 
-DROP TABLE IF EXISTS dw.dim_employer CASCADE;
-DROP TABLE IF EXISTS dw.dim_facility_type CASCADE;
-DROP TABLE IF EXISTS dw.dim_journal CASCADE;
-DROP TABLE IF EXISTS dw.dim_award_status CASCADE;
-DROP TABLE IF EXISTS dw.dim_scholarship_program CASCADE;
-DROP TABLE IF EXISTS dw.dim_scholarship CASCADE;
-DROP TABLE IF EXISTS dw.dim_fee_type CASCADE;
-DROP TABLE IF EXISTS dw.dim_grade CASCADE;
-DROP TABLE IF EXISTS dw.dim_course CASCADE;
-DROP TABLE IF EXISTS dw.dim_applicant CASCADE;
-DROP TABLE IF EXISTS dw.dim_student CASCADE;
-DROP TABLE IF EXISTS dw.dim_faculty CASCADE;
-DROP TABLE IF EXISTS dw.dim_program CASCADE;
-DROP TABLE IF EXISTS dw.dim_date CASCADE;
-DROP TABLE IF EXISTS dw.dim_university CASCADE;
 
 -- -----------------------------------------------------------------------------
 -- 1. dw.dim_university
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.dim_university (
+CREATE TABLE IF NOT EXISTS dw.dim_university (
     university_key   INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    uni_code         VARCHAR(10)  NOT NULL UNIQUE,
+    uni_code         TEXT         NOT NULL UNIQUE,
     university_name  VARCHAR(150) NOT NULL,
-    city             VARCHAR(60)  NOT NULL,
-    province         VARCHAR(60)  NOT NULL
+    city             VARCHAR(60),
+    province         VARCHAR(60)
 );
 
-INSERT INTO dw.dim_university (uni_code, university_name, city, province) VALUES
-    ('KU',   'University of Karachi',                           'Karachi',   'Sindh'),
-    ('MUET', 'Mehran University of Engineering and Technology', 'Jamshoro',  'Sindh'),
-    ('NED',  'NED University of Engineering and Technology',    'Karachi',   'Sindh'),
-    ('NUST', 'National University of Sciences and Technology',  'Islamabad', 'Islamabad Capital Territory'),
-    ('QAU',  'Quaid-i-Azam University',                         'Islamabad', 'Islamabad Capital Territory');
+ALTER TABLE dw.dim_university
+    ALTER COLUMN uni_code TYPE TEXT,
+    ALTER COLUMN city DROP NOT NULL,
+    ALTER COLUMN province DROP NOT NULL;
+
+WITH source_uni_codes AS (
+    SELECT uni_code FROM staging.stg_applicants
+    UNION ALL SELECT uni_code FROM staging.stg_admission_status
+    UNION ALL SELECT uni_code FROM staging.stg_programs
+    UNION ALL SELECT uni_code FROM staging.stg_university_programs
+    UNION ALL SELECT uni_code FROM staging.stg_faculty
+    UNION ALL SELECT uni_code FROM staging.stg_faculty_yearly
+    UNION ALL SELECT uni_code FROM staging.stg_course_sections
+    UNION ALL SELECT uni_code FROM staging.stg_enrollments
+    UNION ALL SELECT uni_code FROM staging.stg_exam_marks
+    UNION ALL SELECT uni_code FROM staging.stg_grade_scale
+    UNION ALL SELECT uni_code FROM staging.stg_fee_types
+    UNION ALL SELECT uni_code FROM staging.stg_fee_challans
+    UNION ALL SELECT uni_code FROM staging.stg_bank_payments
+    UNION ALL SELECT uni_code FROM staging.stg_scholarship_programs
+    UNION ALL SELECT uni_code FROM staging.stg_scholarship_awards
+    UNION ALL SELECT uni_code FROM staging.stg_journals
+    UNION ALL SELECT uni_code FROM staging.stg_publications
+    UNION ALL SELECT uni_code FROM staging.stg_paper_authors
+    UNION ALL SELECT uni_code FROM staging.stg_facility_types
+    UNION ALL SELECT uni_code FROM staging.stg_facilities
+    UNION ALL SELECT uni_code FROM staging.stg_hostel_occupancy
+    UNION ALL SELECT uni_code FROM staging.stg_employers
+    UNION ALL SELECT uni_code FROM staging.stg_graduates
+    UNION ALL SELECT uni_code FROM staging.stg_employment_survey
+    UNION ALL SELECT uni_code FROM staging.stg_university_metadata
+), source_metadata AS (
+    SELECT
+        upper(btrim(uni_code)) AS uni_code,
+        max(nullif(btrim(university_name), '')) AS university_name,
+        max(nullif(btrim(city), '')) AS city,
+        max(nullif(btrim(province), '')) AS province
+    FROM staging.stg_university_metadata
+    WHERE nullif(btrim(uni_code), '') IS NOT NULL
+    GROUP BY upper(btrim(uni_code))
+), source_codes AS (
+    SELECT DISTINCT upper(btrim(uni_code)) AS uni_code
+    FROM source_uni_codes
+    WHERE nullif(btrim(uni_code), '') IS NOT NULL
+)
+INSERT INTO dw.dim_university (uni_code, university_name, city, province)
+SELECT
+    c.uni_code,
+    coalesce(m.university_name, c.uni_code),
+    m.city,
+    m.province
+FROM source_codes c
+LEFT JOIN source_metadata m USING (uni_code)
+ON CONFLICT (uni_code) DO UPDATE
+SET university_name = CASE
+        WHEN EXCLUDED.university_name <> EXCLUDED.uni_code
+        THEN EXCLUDED.university_name
+        ELSE dw.dim_university.university_name
+    END,
+    city = coalesce(EXCLUDED.city, dw.dim_university.city),
+    province = coalesce(EXCLUDED.province, dw.dim_university.province);
 
 -- -----------------------------------------------------------------------------
 -- 2. dw.dim_date (Unknown sentinel 19000101 + 2002..2026 calendar)
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.dim_date (
+CREATE TABLE IF NOT EXISTS dw.dim_date (
     date_key        INT PRIMARY KEY,
     full_date       DATE        NOT NULL UNIQUE,
     day_of_month    SMALLINT    NOT NULL,
@@ -90,11 +118,27 @@ INSERT INTO dw.dim_date (
 VALUES (
     19000101, DATE '1900-01-01', 1, 1, 'Unknown',
     0, 1900, 1900, 'Unknown', FALSE, TRUE
-);
+)
+ON CONFLICT (date_key) DO NOTHING;
 
 INSERT INTO dw.dim_date (
     date_key, full_date, day_of_month, month_number, month_name,
     quarter_number, calendar_year, fiscal_year, day_name, is_weekend, is_unknown
+)
+WITH source_dates AS (
+    SELECT clean.safe_parse_date(dob) AS source_date FROM staging.stg_applicants
+    UNION ALL SELECT clean.safe_parse_date(admission_date) FROM staging.stg_applicants
+    UNION ALL SELECT clean.safe_parse_date(joining_date) FROM staging.stg_faculty
+    UNION ALL SELECT clean.safe_parse_date(enroll_date) FROM staging.stg_enrollments
+    UNION ALL SELECT clean.safe_parse_date(exam_date) FROM staging.stg_exam_marks
+    UNION ALL SELECT clean.safe_parse_date(due_date) FROM staging.stg_fee_challans
+    UNION ALL SELECT clean.safe_parse_date(payment_date) FROM staging.stg_bank_payments
+    UNION ALL SELECT clean.safe_parse_date(award_date) FROM staging.stg_scholarship_awards
+    UNION ALL SELECT clean.safe_parse_date(publication_date) FROM staging.stg_publications
+    UNION ALL SELECT clean.safe_parse_date(job_start_date) FROM staging.stg_employment_survey
+), date_bounds AS (
+    SELECT greatest(current_date, coalesce(max(source_date), current_date)) AS end_date
+    FROM source_dates
 )
 SELECT
     to_char(d, 'YYYYMMDD')::int,
@@ -108,12 +152,16 @@ SELECT
     trim(to_char(d, 'Day')),
     extract(isodow FROM d) IN (6, 7),
     FALSE
-FROM generate_series(DATE '2002-01-01', DATE '2026-12-31', interval '1 day') AS g(d);
+FROM date_bounds
+CROSS JOIN LATERAL generate_series(
+    DATE '2002-01-01', date_bounds.end_date, interval '1 day'
+) AS g(d)
+ON CONFLICT (date_key) DO NOTHING;
 
 -- -----------------------------------------------------------------------------
 -- 3. dw.dim_program (8 canonical programs; BS-CS excluded in clean layer)
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.dim_program (
+CREATE TABLE IF NOT EXISTS dw.dim_program (
     program_key         INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     program_code        VARCHAR(15)  NOT NULL UNIQUE,
     program_name        VARCHAR(120) NOT NULL,
@@ -132,12 +180,19 @@ SELECT
     program_code, program_name, department, school_name,
     degree_level, duration_years, total_credit_hours
 FROM clean.programs
-ORDER BY program_code;
+ORDER BY program_code
+ON CONFLICT (program_code) DO UPDATE
+SET program_name = EXCLUDED.program_name,
+    department = EXCLUDED.department,
+    school_name = EXCLUDED.school_name,
+    degree_level = EXCLUDED.degree_level,
+    duration_years = EXCLUDED.duration_years,
+    total_credit_hours = EXCLUDED.total_credit_hours;
 
 -- -----------------------------------------------------------------------------
 -- 4. dw.dim_faculty (150 unique faculty members)
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.dim_faculty (
+CREATE TABLE IF NOT EXISTS dw.dim_faculty (
     faculty_key               INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     faculty_id                VARCHAR(20)   NOT NULL UNIQUE,
     university_key            INT           NOT NULL REFERENCES dw.dim_university(university_key),
@@ -168,7 +223,17 @@ SELECT
     f.current_salary_pkr
 FROM clean.faculty f
 JOIN dw.dim_university u ON u.uni_code = f.uni_code
-ORDER BY f.faculty_id;
+ORDER BY f.faculty_id
+ON CONFLICT (faculty_id) DO UPDATE
+SET university_key = EXCLUDED.university_key,
+    full_name = EXCLUDED.full_name,
+    gender = EXCLUDED.gender,
+    highest_degree = EXCLUDED.highest_degree,
+    designation = EXCLUDED.designation,
+    missing_designation_flag = EXCLUDED.missing_designation_flag,
+    department = EXCLUDED.department,
+    joining_date_key = EXCLUDED.joining_date_key,
+    current_salary_pkr = EXCLUDED.current_salary_pkr;
 
 -- -----------------------------------------------------------------------------
 -- 5. dw.dim_student (2,000 unique operational students across all student facts)
@@ -176,7 +241,7 @@ ORDER BY f.faculty_id;
 --    to operational UNI-YY-NNNNN IDs, so applicant demographics live directly
 --    on dw.fact_admission (zero fabricated mappings, zero orphan FKs).
 -- -----------------------------------------------------------------------------
-CREATE TABLE dw.dim_student (
+CREATE TABLE IF NOT EXISTS dw.dim_student (
     student_key      INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     student_id       VARCHAR(25)  NOT NULL UNIQUE,
     university_key   INT          NOT NULL REFERENCES dw.dim_university(university_key),
@@ -207,4 +272,10 @@ SELECT
 FROM all_students s
 JOIN dw.dim_university u ON u.uni_code = split_part(s.student_id, '-', 1)
 LEFT JOIN clean.graduates g ON g.student_id = s.student_id
-ORDER BY s.student_id;
+ORDER BY s.student_id
+ON CONFLICT (student_id) DO UPDATE
+SET university_key = EXCLUDED.university_key,
+    admission_year = EXCLUDED.admission_year,
+    is_graduate = EXCLUDED.is_graduate,
+    graduation_year = EXCLUDED.graduation_year,
+    final_cgpa = EXCLUDED.final_cgpa;

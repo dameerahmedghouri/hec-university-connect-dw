@@ -23,13 +23,12 @@ Neon storage, compute, connection limits, and operational service tier. A new
 university is discovered through its source data and natural key, not by
 changing DDL or adding a name to SQL.
 
-> **Release status:** The committed `main` snapshot inspected for this guide
-> contains destructive shared-dimension drops in
-> `core/dimensions/04_shared_dimensions.sql`; Team 07's legacy model also
-> drops shared dimensions. This is a release blocker until the non-destructive
-> fix is reviewed, merged, and verified. Existing uncommitted worktree edits
-> are not a released fix. Do not treat this guide as authorization to run
-> destructive SQL.
+> **Release status:** This pending integration commit removes shared-dimension
+> `DROP TABLE` statements from the core `04_shared_dimensions.sql` path and
+> uses persistent DDL/upserts. The change has local checks but has not been
+> run against Neon. Team 07's legacy model and Team 01's standalone student
+> dimension script still drop shared tables; keep them out of the production
+> run order until safely fixed or isolated.
 
 ## Before and after integration
 
@@ -127,15 +126,15 @@ SQLite rehearsal output as a live Neon report.
 
 | Issue | Status in checked committed snapshot | Required release action |
 |---|---|---|
-| `core/dimensions/04_shared_dimensions.sql` drops shared dimensions with `CASCADE`. | **Open blocker** on the committed snapshot. | Replace destructive rebuilds with persistent `CREATE TABLE IF NOT EXISTS`, safe compatibility alters, and natural-key upserts. Refresh views separately. Run the core pipeline twice and verify stable keys and preserved rows. |
+| Core shared-dimension `DROP TABLE` statements in the previously committed snapshot. | **Removed in this pending integration change; not yet Neon-verified.** | Review and merge this persistent DDL/upsert change, then run the pipeline twice against a safe Neon test database and verify stable keys and preserved rows. |
 | Team 01 standalone `03_dim_student.sql` and Team 07 legacy `03_model/03_model.sql` contain shared-dimension drops. | **Open isolation/safety issue.** Team 07 drops `dim_student`, `dim_university`, and `dim_date`; Team 01 drops `dim_student`. | Remove those drops or explicitly exclude these legacy scripts from the shared production run order. Team scripts must not rebuild Core-owned dimensions. |
 | BigQuery and SQLite legacy team scripts/runners. | **Not uniformly converted.** Teams 02, 09, and 10 still have legacy BigQuery syntax; Team 09/10 runners adapt SQL locally for rehearsal. | Mark as reference-only unless converted to PostgreSQL and tested against Neon. The core SQL pipeline remains the production candidate. |
 | Team 10 branch naming. | `origin/team-10` is canonical; `origin/team-10-alumni-employment` is an outdated/incomplete extra branch. | Use `origin/team-10` for review. Deprecate the extra branch in repository governance. |
 | Claimed single view and fixed row totals. | Inconsistent with integrated inventory and dynamic ingestion. | Document 23 base tables and six listed analytical views. Treat all observed row counts as dated run snapshots; verify live totals from the database. |
 
-No SQL changes or branch pushes are included in this documentation release.
-The fixes above are required actions, not claims that all blockers have already
-been resolved.
+The code change for the core shared-dimension path is included in the pending
+integration push, but no Neon-backed end-to-end run has been performed. Team 01
+and Team 07 legacy drops remain outside the safe production run order.
 
 ## Setup and run
 

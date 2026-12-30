@@ -1,9 +1,14 @@
 -- Team 08: Research & Publications — PostgreSQL Validation Tests (bad_rows must equal 0)
-SELECT 'T08_dim_journal_count' AS test, ABS(count(*) - 10) AS bad_rows FROM dw.dim_journal
+SELECT 'T08_dim_journal_key_unique' AS test,
+       count(*) - count(DISTINCT journal_id) AS bad_rows FROM dw.dim_journal
 UNION ALL
-SELECT 'T08_fact_publication_count', ABS(count(*) - 800) FROM dw.fact_publication
+SELECT 'T08_fact_publication_source_match',
+       ABS((SELECT count(*) FROM dw.fact_publication)
+           - (SELECT count(*) FROM clean.publications))
 UNION ALL
-SELECT 'T08_bridge_count', ABS(count(*) - 1631) FROM dw.bridge_paper_author
+SELECT 'T08_bridge_source_match',
+       ABS((SELECT count(*) FROM dw.bridge_paper_author)
+           - (SELECT count(*) FROM clean.paper_authors))
 UNION ALL
 SELECT 'T08_orphan_pub_keys', count(*) FROM dw.fact_publication f LEFT JOIN dw.dim_journal j ON j.journal_key = f.journal_key LEFT JOIN dw.dim_date d ON d.date_key = f.publication_date_key WHERE j.journal_key IS NULL OR d.date_key IS NULL
 UNION ALL
