@@ -1,5 +1,9 @@
 # Member Task - Zahid
 
+> Historical student task assignment. Current integration ownership and
+> production instructions are in the
+> [master integration flow](../../../INTEGRATION_FLOW.md).
+
 ## Primary Area
 Dimensional model development.
 

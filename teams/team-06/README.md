@@ -2,6 +2,8 @@
 
 Standardized for the **HEC University Connect** 3-layer Medallion Data Warehouse (`staging` → `clean` → `dw`) on **Neon PostgreSQL 18**.
 
+For the current integrated runbook and release status, see [INTEGRATION_FLOW.md](../../INTEGRATION_FLOW.md). Counts below describe the prototype sample, not operational limits or fixed assertions.
+
 ## Source Data (Single Source of Truth)
 - `data/universities/<UNI>/fee_types.csv`
 - `data/universities/<UNI>/fee_challans.csv`

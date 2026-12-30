@@ -1,12 +1,20 @@
 # HEC University Connect — Integrated Medallion Data Warehouse (Neon / PostgreSQL)
 
-Canonical, idempotent 3-layer Data Warehouse (`staging` → `clean` → `dw`) integrating all **24 operational tables × 5 universities** (KU, MUET, NED, NUST, QAU = 120 CSVs) across **Core + Teams 01–10**.
+Canonical production candidate 3-layer Data Warehouse (`staging` → `clean` → `dw`) for
+university datasets discovered under the raw source roots across **Core + Teams
+01–10**. University count and source-file count are data-driven.
+
+See the root [INTEGRATION_FLOW.md](../../INTEGRATION_FLOW.md) for the HEC
+reviewer runbook, team ownership, Power BI connection, and blockers. The
+committed shared-dimension SQL currently has destructive drops; do not treat
+recurring Neon execution as release-safe until those are removed and rerun
+validation is reviewed.
 
 ## Architecture (Exact Official 23-Table DW Spec)
 
 | Schema | Role | Contents |
 | :--- | :--- | :--- |
-| `staging` | Raw ELT landing zone | 24 `stg_*` tables, all source columns as `TEXT` + `uni_code`, `source_file`, `loaded_at` |
+| `staging` | Raw ELT landing zone | Domain `stg_*` tables, all source columns as `TEXT` + `uni_code`, `source_file`, `loaded_at`; file-hash manifest |
 | `clean` | Standardized & deduplicated layer | 24 typed tables, 8 reusable normalization functions, `etl_rejected_records`, `etl_audit_log` |
 | `dw` | Star/ROLAP warehouse layer | **12 dimensions + 10 fact tables + 1 bridge = 23 base tables** + 6 analytical views |
 
@@ -27,14 +35,18 @@ Canonical, idempotent 3-layer Data Warehouse (`staging` → `clean` → `dw`) in
 | Team 10 | `dim_employer` | `fact_alumni_placement` | `v_alumni_employment_summary` |
 | Cross-domain | — | — | `v_university_executive_summary` |
 
+Team 09 and Team 10 integration owner: **[Name / GitHub Handle]** (new Core
+Team member). Canonical refs: `origin/team-09` and `origin/team-10`;
+`origin/team-10-alumni-employment` is deprecated.
+
 ## Files & Execution Order
 
 1. [01_create_schemas_and_staging.sql](01_create_schemas_and_staging.sql) — creates `staging`, `clean`, `dw` schemas and raw staging DDL.
-2. [02_load_staging.py](02_load_staging.py) — bulk-loads all 120 raw CSV files using PostgreSQL `COPY FROM STDIN`.
+2. [02_load_staging.py](02_load_staging.py) — discovers university folders and batch-loads new/changed CSVs with PostgreSQL `COPY FROM STDIN`.
 3. [03_clean_layer.sql](03_clean_layer.sql) — cleans casing, gender, cities, degrees, banks, semesters, mixed dates (`YYYY-MM-DD`, `DD/MM/YYYY`, `DD-Mon-YYYY`), formatted numerics (`PKR`, `,`, `%`, `hrs`, `citations`), deduplicates, caps out-of-range values with DQ flags, and logs quarantined rows.
-4. [../dimensions/04_shared_dimensions.sql](../dimensions/04_shared_dimensions.sql) — owns the 5 conformed shared dimensions (`dim_university`, `dim_date`, `dim_program`, `dim_faculty`, `dim_student`).
-5. [05_dw_model.sql](05_dw_model.sql) — 7 domain dimensions, all 10 facts + `bridge_paper_author`, indexes, constraints, and 6 analytical views.
-6. [06_validation_tests.sql](06_validation_tests.sql) — **36** automated tests including exact spec counts (`S01–S04`), reconciliation, uniqueness, orphan FK, format, range, financial totals, and view checks.
+4. [../dimensions/04_shared_dimensions.sql](../dimensions/04_shared_dimensions.sql) — upserts the conformed shared dimensions by natural key.
+5. [05_dw_model.sql](05_dw_model.sql) — loads domain dimensions, facts, and `bridge_paper_author`; creates indexes, constraints, and analytical views.
+6. [06_validation_tests.sql](06_validation_tests.sql) — automated checks for schema shape, source reconciliation, uniqueness, orphan FKs, format, ranges, and views. University coverage is compared dynamically with source codes.
 
 ## How to Run
 
@@ -42,6 +54,15 @@ Canonical, idempotent 3-layer Data Warehouse (`staging` → `clean` → `dw`) in
 cp .env.example .env   # set DATABASE_URL
 .venv/bin/python core/integration/run_pipeline.py
 ```
+
+Current CSV batches land from `data/universities/<code>/`; team dataset drops
+under `teams/team-*/data/raw/<code>/` are also discovered. Future portals,
+SIS/ERP exports, HEC registries, and APIs/webhooks should use the same
+`staging` → `clean` → `dw` contract. See [../../docs/LIVE_INGESTION.md](../../docs/LIVE_INGESTION.md).
+Actual row totals vary by source batch. The row counts below are example
+history, not live expectations or release limits. Local Team 09/10 runners and
+remaining BigQuery/SQLite SQL are rehearsal/reference artifacts, not the
+canonical PostgreSQL warehouse run.
 
 ## Key Source Data Findings & Resolutions
 

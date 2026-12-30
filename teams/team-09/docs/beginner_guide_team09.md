@@ -1,5 +1,11 @@
 # Team 09 Beginner Friendly Guide (Campus & Hostels)
 
+> **Demo/legacy guide, not the production Neon runbook.** The local rehearsal
+> and BigQuery commands below are historical tooling. Use the core
+> PostgreSQL pipeline only after checking the release blockers in
+> [INTEGRATION_FLOW.md](../../../INTEGRATION_FLOW.md). Team 09 integration is
+> managed by Core Team member **[Name / GitHub Handle]**.
+
 ## 1) Team 09 ka topic kya hai?
 Team 09 ka domain **Campus & Hostels** hai.
 
@@ -47,7 +53,7 @@ Aapka role coordination + quality control ka hai.
 ## 4) Members ka kaam
 
 ## Khatija (Staging + Profiling)
-1. 5 universities se raw files collect karo.
+1. Discovered university source folders se raw files collect karo.
 2. `01_staging/` mein load scripts banao.
 3. Raw data ko without transformation load karo.
 4. Basic profiling banao:

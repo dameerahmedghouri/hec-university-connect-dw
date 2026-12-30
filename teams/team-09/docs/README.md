@@ -1,5 +1,12 @@
 # Team 09 - Campus & Hostels Task Distribution
 
+> This file records the original student work allocation. Current HEC
+> architecture and release instructions are in the
+> [integration runbook](../../../INTEGRATION_FLOW.md). Team 09 integration is
+> managed by Core Team member **[Name / GitHub Handle]**; the student
+> responsibilities below describe the original contribution and do not replace
+> that Core ownership.
+
 ## Team 09 Work Summary
 Team 09 is responsible for the **Campus & Hostels** domain in this data warehouse project.
 
@@ -12,9 +19,10 @@ Team 09 is responsible for the **Campus & Hostels** domain in this data warehous
 - `dim_facility_type`
 - `fact_facility_snapshot`
 - `v_facility_ratios` (view)
+- `v_hostel_occupancy` (view)
 
 ### Workflow coverage
-- `01_staging/`: ingest raw files for all 5 universities
+- `01_staging/`: ingest raw files for all discovered university sources
 - `02_clean/`: standardize and clean domain data
 - `03_model/`: build dimension, fact, and analytical view
 - `04_tests/`: run quality and integrity checks

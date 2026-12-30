@@ -1,12 +1,25 @@
 # HEC University Connect — Integration Audit & Release Report
 
+> Historical sample-run snapshot only, not a current deployment attestation.
+> The reported university IDs and row
+> counts describe the source files used for that run; they are not schema
+> limits, seed requirements, or current recurring-run expectations. University
+> coverage is now derived from staging metadata. See
+> [LIVE_INGESTION.md](LIVE_INGESTION.md).
+> Current architecture, branch mapping, and release blockers are documented in
+> [INTEGRATION_FLOW.md](../INTEGRATION_FLOW.md).
+
 **Target Engine:** Neon PostgreSQL 18.7 (`neondb`)  
 **Architecture:** 3-Layer Medallion / ROLAP (`staging` → `clean` → `dw`)  
-**Live Status:** Deployed & Verified — **36/36 automated validation tests PASSED**, **0 orphan FKs**, **0 reconciliation mismatches**
+**Historical status:** The recorded sample run reported **36/36 automated
+validation tests PASSED**, **0 orphan FKs**, and **0 reconciliation
+mismatches**. This is not a statement that the current committed `main` or
+current Neon deployment has been revalidated. Shared-dimension destructive
+DDL is an open release blocker.
 
 ---
 
-## 1. Live Neon Warehouse Inventory (Exact Official 23-Table Spec)
+## 1. Historical Neon Sample Inventory (Exact 23-Table Contract)
 
 | Schema | Base Tables | Views | Purpose |
 | :--- | ---: | ---: | :--- |
@@ -33,7 +46,7 @@
 
 ---
 
-## 2. Canonical Team Branch Consolidation (`main` + `team-01` → `team-10`)
+## 2. Historical Team Branch Consolidation and Current Canonical Refs
 
 All student `*-patch-*` branches were consolidated cleanly into their respective canonical team branches; duplicate commits and the destructive `dameerahmedghouri-patch-1` deletion branch were skipped.
 
@@ -47,8 +60,18 @@ All student `*-patch-*` branches were consolidated cleanly into their respective
 | `team-06` | `hassanahmedghouri12-dotcom-patch-1..4` | Consolidated `01_staging/`, `02_clean/`, `03_model/`, `04_tests/` SQL files. |
 | `team-07` | `origin/team-07` | Already merged into `main`. |
 | `team-08` | `alishbatahseen-patch-1,2,3,5` + `iqramalik11-patch-1` | Skipped exact duplicates (`alishbatahseen-patch-4`, `iqramalik11-patch-2`); placed publication scripts cleanly under subfolders as `pub_*.py`. |
-| `team-09` | `origin/team-09` | Full campus warehouse, validation tests, and offline dashboard. |
-| `team-10` | `origin/team-10-alumni-employment` | Full alumni warehouse, validation tests, dashboard, and beginner guide. |
+| `team-09` | `origin/team-09` | Current canonical branch for the campus domain. |
+| `team-10` | `origin/team-10` | Current canonical branch for the alumni domain; integrated warehouse, validation, dashboard, and guide. |
+
+`origin/team-10-alumni-employment` is an outdated/incomplete extra branch and
+is deprecated. Team 09 and Team 10 integration is managed by Core Team member
+**[Name / GitHub Handle]**. Their ownership does not change the documented
+domain contribution history.
+
+The base-table contract remains 23 tables (12 dimensions, 10 facts, one
+bridge); the integrated warehouse documentation lists six analytical views,
+not one. All row totals in this report are snapshots from the source batch
+used at the time and must not be used as ongoing row-count assertions.
 
 ---
 

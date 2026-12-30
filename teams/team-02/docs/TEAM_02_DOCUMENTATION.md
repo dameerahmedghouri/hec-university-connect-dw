@@ -1,7 +1,16 @@
 # Team 02 Documentation
 
-Universities: MUET, KU, QAU, NUST, NED
-Source: `data/universities/<UNI>/programs.csv` and `university_programs.csv` (10 files, read only)
+> **Historical team-level profile and local test report.** The counts and
+> DuckDB/BigQuery references below describe the original submission workflow,
+> not Neon execution or current production validation. The integrated
+> PostgreSQL runbook is [INTEGRATION_FLOW.md](../../../INTEGRATION_FLOW.md);
+> use the core shared `staging` → `clean` → `dw` pipeline for release runs.
+> Team 09/10 integration is managed by Core Team member
+> **[Name / GitHub Handle]**.
+
+Source: `data/universities/<code>/programs.csv` and
+`university_programs.csv`, discovered from the available raw folders. The
+counts below describe the historical sample files only.
 
 ## 1. Source audit
 
@@ -42,7 +51,7 @@ Cleaning applied: `TRIM`, upper case for codes, `hrs` removed, numeric columns c
 | Column | Type | Description |
 |---|---|---|
 | program_key | INT64 | Surrogate key |
-| uni_code | STRING | MUET, KU, QAU, NUST or NED |
+| uni_code | STRING | Natural key derived from source folder metadata |
 | program_id | STRING | Program code from source (for example BSCS) |
 | program_title | STRING | Program name |
 | department | STRING | Department |

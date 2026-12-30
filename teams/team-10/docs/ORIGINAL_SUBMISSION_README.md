@@ -1,6 +1,13 @@
 # Team 10 | Alumni & Employment
 
-[Beginner guide](docs/beginner_guide_team10.md) · [Data dictionary and validation](docs/validation.md)
+> **Archived original-submission instructions.** The local SQLite and optional
+> BigQuery steps below are historical, not the current production workflow.
+> Team 10 integration is managed by Core Team member **[Name / GitHub Handle]**
+> on canonical branch `origin/team-10`. The extra
+> `origin/team-10-alumni-employment` branch is deprecated. Use the root
+> [INTEGRATION_FLOW.md](../../../INTEGRATION_FLOW.md) for current instructions.
+
+[Beginner guide](beginner_guide_team10.md) · [Data dictionary and validation](validation.md)
 
 The source is the Team 10 staging folder at commit 742f2145f220c0a3827ecfe201b710cb4421def3. All 15 CSV files remain unchanged. Data covers the 2021–2024 graduation cohorts at KU, MUET, NED, NUST and QAU.
 

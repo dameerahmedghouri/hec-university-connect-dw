@@ -2,6 +2,8 @@
 
 Standardized for the **HEC University Connect** 3-layer Medallion Data Warehouse (`staging` → `clean` → `dw`) on **Neon PostgreSQL 18**.
 
+For the current integrated runbook and release status, see [INTEGRATION_FLOW.md](../../INTEGRATION_FLOW.md). Counts below describe the prototype sample, not operational limits or fixed assertions.
+
 ## Source Data (Single Source of Truth)
 - `data/universities/<UNI>/scholarship_programs.csv`
 - `data/universities/<UNI>/scholarship_awards.csv`
@@ -22,7 +24,7 @@ Standardized for the **HEC University Connect** 3-layer Medallion Data Warehouse
 - [04_tests/04_tests.sql](04_tests/04_tests.sql) — Row count, grain, range, and orphan FK tests
 
 ## Integration Notes
-- Removed DROP/CREATE CASCADE conflicts on shared dimensions; renamed dim_scholarship_program -> dim_scholarship; moved award_status onto fact_scholarship_award; preserved exceeds_program_max DQ flag (213 rows).
+- The shared dimensions are Core-owned. The legacy `03_model/03_model.sql` still contains shared-dimension drops and must not be run against the shared warehouse until corrected or isolated. The current domain contract uses `dim_scholarship`, stores award status on the fact, and preserves the `exceeds_program_max` DQ flag.
 ## Run Full Warehouse Pipeline
 ```bash
 cp .env.example .env   # set DATABASE_URL

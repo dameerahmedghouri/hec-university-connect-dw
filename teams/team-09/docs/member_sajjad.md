@@ -1,5 +1,9 @@
 # Member Task - Sajjad
 
+> Historical student task assignment. Current integration ownership and
+> production instructions are in the
+> [master integration flow](../../../INTEGRATION_FLOW.md).
+
 ## Primary Area
 Testing, validation, and dashboard support.
 
