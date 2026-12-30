@@ -1,0 +1,92 @@
+# HEC University Connect — Integration Audit & Release Report
+
+**Target Engine:** Neon PostgreSQL 18.7 (`neondb`)  
+**Architecture:** 3-Layer Medallion / ROLAP (`staging` → `clean` → `dw`)  
+**Live Status:** Deployed & Verified — **36/36 automated validation tests PASSED**, **0 orphan FKs**, **0 reconciliation mismatches**
+
+---
+
+## 1. Live Neon Warehouse Inventory (Exact Official 23-Table Spec)
+
+| Schema | Base Tables | Views | Purpose |
+| :--- | ---: | ---: | :--- |
+| `staging` | 24 | 0 | Raw ELT landing zone (all columns `TEXT` + `uni_code`, `source_file`, `loaded_at`); **43,489 rows** loaded from 120 CSVs |
+| `clean` | 26 | 0 | 24 typed/standardized/deduplicated tables + `etl_audit_log` + `etl_rejected_records` |
+| `dw` | **23** | **6** | **12 dimensions + 10 fact tables + 1 bridge table** + 6 analytical views |
+
+### Exact `dw` Base Tables (23 Tables)
+
+| Owner | Dimensions (12) | Fact Tables (10) | Bridge (1) / Views (6) |
+| :--- | :--- | :--- | :--- |
+| **Core** | `dim_university` (5), `dim_date` (9,132) | — | — |
+| **Team 01** | `dim_student` (2,000) | `fact_admission` (2,600) | — |
+| **Team 02** | `dim_program` (8) | `fact_program_offering` (150) | `v_program_dashboard` (150) |
+| **Team 03** | `dim_faculty` (150) | `fact_faculty_year` (450) | — |
+| **Team 04** | `dim_course` (11) | `fact_enrollment` (10,000) | — |
+| **Team 05** | `dim_grade` (10) | `fact_exam_result` (9,444) | — |
+| **Team 06** | `dim_fee_type` (6) | `fact_fee_payment` (6,000) | `v_fee_collection_summary` |
+| **Team 07** | `dim_scholarship` (8) | `fact_scholarship_award` (750) | — |
+| **Team 08** | `dim_journal` (10) | `fact_publication` (800) | `bridge_paper_author` (1,631) |
+| **Team 09** | `dim_facility_type` (8) | `fact_facility_snapshot` (160) | `v_facility_ratios` (160), `v_hostel_occupancy` (60) |
+| **Team 10** | `dim_employer` (11) | `fact_alumni_placement` (1,200) | `v_alumni_employment_summary` |
+| **HEC Scorecard** | — | — | `v_university_executive_summary` (5) |
+
+---
+
+## 2. Canonical Team Branch Consolidation (`main` + `team-01` → `team-10`)
+
+All student `*-patch-*` branches were consolidated cleanly into their respective canonical team branches; duplicate commits and the destructive `dameerahmedghouri-patch-1` deletion branch were skipped.
+
+| Branch | Consolidated Sources | Notes |
+| :--- | :--- | :--- |
+| `team-01` | `origin/team-01` (9 commits) | Preserved; skipped destructive `dameerahmedghouri-patch-1` (deleted `01_staging/`). |
+| `team-02` | `origin/team-02` | Includes updated `dashboard/dashboard.png`. |
+| `team-03` | `rabiamughal2005-patch-1..4` | Consolidated `01_staging/`, `02_clean/`, `03_model/`, `04_tests/` SQL files. |
+| `team-04` | `SakshiMotwani-patch-1..4` | Consolidated `01_staging/`, `02_clean/`, `03_model/`, `04_tests/` SQL files. |
+| `team-05` | `origin/team-05` | Already merged into `main`. |
+| `team-06` | `hassanahmedghouri12-dotcom-patch-1..4` | Consolidated `01_staging/`, `02_clean/`, `03_model/`, `04_tests/` SQL files. |
+| `team-07` | `origin/team-07` | Already merged into `main`. |
+| `team-08` | `alishbatahseen-patch-1,2,3,5` + `iqramalik11-patch-1` | Skipped exact duplicates (`alishbatahseen-patch-4`, `iqramalik11-patch-2`); placed publication scripts cleanly under subfolders as `pub_*.py`. |
+| `team-09` | `origin/team-09` | Full campus warehouse, validation tests, and offline dashboard. |
+| `team-10` | `origin/team-10-alumni-employment` | Full alumni warehouse, validation tests, dashboard, and beginner guide. |
+
+---
+
+## 3. Data Quality & Reconciliation Highlights
+
+- **Exact & business-key duplicates quarantined in `clean.etl_rejected_records` (616 rows):**
+  - `stg_applicants`: 25 duplicate `applicant_id` rows
+  - `stg_admission_status`: 25 duplicate `applicant_id` rows
+  - `stg_programs`: 5 `BS-CS` alias rows (duplicates `BSCS` with zero offerings)
+  - `stg_faculty`: 5 duplicate `faculty_id` rows
+  - `stg_exam_marks`: 556 duplicate `(student_id, course_code, semester_code)` attempts (latest `exam_date` retained → **9,444** clean rows)
+- **DQ flags preserved (never silently dropped):**
+  - `clean.faculty`: **15** unique rows (20 raw) with blank designation set to `'Unknown'` (`missing_designation_flag`)
+  - `clean.enrollments`: **30** rows with `attendance_percent > 100` capped to `100` (`attendance_capped_flag`)
+  - `clean.exam_marks`: **318** clean rows flagged (`midterm > 30` capped and/or blank final marked `final_absent_flag`)
+  - `clean.publications`: **40** rows with missing `impact_factor` (`missing_impact_factor_flag`)
+  - `dw.fact_scholarship_award`: **213** awards exceeding `max_amount_pkr` (`exceeds_program_max`)
+- **Unlinked source keys handled cleanly:** `applicants.csv` uses `APP-UNI-NNNNN` (2,600 unique; 2,000 admitted) while student fact tables use `UNI-YY-NNNNN` (2,000 unique) with no cross-walk column. Applicant demographics live directly on `dw.fact_admission` and `dw.dim_student` holds the 2,000 operational students — **exact 23-table spec, zero fabricated mappings, zero orphan FKs**.
+
+---
+
+## 4. Executive Scorecard (`dw.v_university_executive_summary`)
+
+| Uni | Applicants | Admitted | Students | Faculty | Publications | Fee Collection % | Exam Pass % | Alumni Employed % |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `KU` | 520 | 400 | 400 | 30 | 160 | 83.47% | 97.19% | 80.83% |
+| `MUET` | 520 | 400 | 400 | 30 | 160 | 87.34% | 97.51% | 80.42% |
+| `NED` | 520 | 400 | 400 | 30 | 160 | 84.07% | 96.93% | 82.50% |
+| `NUST` | 520 | 400 | 400 | 30 | 160 | 85.60% | 97.07% | 77.50% |
+| `QAU` | 520 | 400 | 400 | 30 | 160 | 85.48% | 97.48% | 81.67% |
+
+---
+
+## 5. Reproducibility
+
+```bash
+cp .env.example .env   # set DATABASE_URL
+.venv/bin/python core/integration/run_pipeline.py
+```
+
+> **Security reminder:** Rotate the Neon `neondb_owner` password if it was ever shared in chat/logs and keep `.env` strictly local (gitignored).
