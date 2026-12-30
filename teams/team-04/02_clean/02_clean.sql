@@ -1,38 +1,55 @@
--- Team 04: cleaning
-DROP TABLE IF EXISTS clean_sections, clean_enrollments CASCADE;
+-- Team 04: Course Enrolment — Canonical PostgreSQL Clean Layer
+-- Requires helper functions from core/integration/03_clean_layer.sql
+CREATE SCHEMA IF NOT EXISTS clean;
 
-CREATE TABLE clean_sections AS
-SELECT TRIM(section_id)                 AS section_id,
-       TRIM(course_code)                AS course_code,
-       TRIM(course_name)                AS course_name,
-       TRIM(program_code)               AS program_code,
-       credit_hours::BIGINT             AS credit_hours,
-       TRIM(course_type)                AS course_type,
-       semester_level::BIGINT           AS semester_level,
-       TRIM(faculty_id)                 AS faculty_id,
-       INITCAP(TRIM(semester))          AS semester_code
-FROM stg_sections;
+-- 4. Team 04: Course Sections & Enrollments
+-- -----------------------------------------------------------------------------
+DROP TABLE IF EXISTS clean.course_sections CASCADE;
+CREATE TABLE clean.course_sections AS
+SELECT
+    upper(btrim(uni_code))                                   AS uni_code,
+    upper(btrim(section_id))                                 AS section_id,
+    upper(btrim(course_code))                                AS course_code,
+    regexp_replace(btrim(course_name), '\s+', ' ', 'g')      AS course_name,
+    upper(btrim(program_code))                               AS program_code,
+    clean.safe_parse_numeric(credit_hours)::smallint         AS credit_hours,
+    initcap(lower(btrim(course_type)))                       AS course_type,
+    clean.safe_parse_numeric(semester_level)::smallint       AS semester_level,
+    upper(btrim(faculty_id))                                 AS faculty_id,
+    clean.normalize_semester(semester)                       AS semester_code
+FROM staging.stg_course_sections;
 
--- One row per student, per course, per semester (lowest enrollment_id is kept)
-CREATE TABLE clean_enrollments AS
-SELECT DISTINCT ON (TRIM(e.student_id), s.course_code, s.semester_code)
-       TRIM(e.enrollment_id)                                   AS enrollment_id,
-       COALESCE(NULLIF(TRIM(e.student_id), ''), 'UNKNOWN')     AS student_id,
-       COALESCE(NULLIF(s.course_code, ''), 'UNKNOWN')          AS course_code,
-       COALESCE(NULLIF(s.program_code, ''), 'UNKNOWN')         AS program_code,
-       COALESCE(NULLIF(s.faculty_id, ''), 'UNKNOWN')           AS faculty_id,
-       COALESCE(NULLIF(SPLIT_PART(TRIM(e.student_id), '-', 1), ''), 'UNKNOWN') AS uni_code,
-       CASE s.semester_code
-            WHEN 'Fall2024'   THEN 20240901
-            WHEN 'Spring2025' THEN 20250201
-            WHEN 'Fall2025'   THEN 20250901
-            WHEN 'Spring2026' THEN 20260201
-            ELSE 19000101
-       END::BIGINT                                             AS date_key,
-       COALESCE(NULLIF(s.semester_code, ''), 'UNKNOWN')        AS semester_code,
-       LEAST(GREATEST(REPLACE(TRIM(e.attendance_percent), '%', '')::NUMERIC(5,2), 0), 100) AS attendance_pct,
-       COALESCE(s.credit_hours, 0)::BIGINT                     AS credit_hours
-FROM stg_enrollments e
-LEFT JOIN clean_sections s ON TRIM(e.section_id) = s.section_id
-WHERE e.enrollment_id IS NOT NULL
-ORDER BY TRIM(e.student_id), s.course_code, s.semester_code, TRIM(e.enrollment_id);
+ALTER TABLE clean.course_sections ADD PRIMARY KEY (section_id);
+
+INSERT INTO clean.etl_audit_log (table_name, staging_rows, clean_rows, rejected_rows, notes)
+SELECT 'course_sections',
+       (SELECT count(*) FROM staging.stg_course_sections),
+       (SELECT count(*) FROM clean.course_sections),
+       0, 'Normalized semester_code casing and trimmed text';
+
+DROP TABLE IF EXISTS clean.enrollments CASCADE;
+CREATE TABLE clean.enrollments AS
+SELECT
+    upper(btrim(uni_code))                                           AS uni_code,
+    upper(btrim(enrollment_id))                                      AS enrollment_id,
+    upper(btrim(student_id))                                         AS student_id,
+    upper(btrim(section_id))                                         AS section_id,
+    clean.safe_parse_numeric(attendance_percent)::numeric(6,2)       AS attendance_percent_raw,
+    LEAST(GREATEST(clean.safe_parse_numeric(attendance_percent), 0), 100)::numeric(5,2)
+                                                                     AS attendance_percent,
+    (clean.safe_parse_numeric(attendance_percent) > 100
+     OR clean.safe_parse_numeric(attendance_percent) < 0)            AS attendance_capped_flag,
+    clean.safe_parse_date(enroll_date)                               AS enroll_date
+FROM staging.stg_enrollments;
+
+ALTER TABLE clean.enrollments ADD PRIMARY KEY (enrollment_id);
+
+INSERT INTO clean.etl_audit_log (table_name, staging_rows, clean_rows, rejected_rows, flagged_rows, notes)
+SELECT 'enrollments',
+       (SELECT count(*) FROM staging.stg_enrollments),
+       (SELECT count(*) FROM clean.enrollments),
+       0,
+       (SELECT count(*) FROM clean.enrollments WHERE attendance_capped_flag),
+       'Stripped % sign; parsed mixed dates; capped >100% attendance with flag';
+
+-- -----------------------------------------------------------------------------
