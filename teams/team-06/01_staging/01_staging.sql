@@ -1,44 +1,41 @@
--- 01_STAGING.SQL
--- Run in pgAdmin Query Tool. Import CSVs into the staging tables using pgAdmin
--- right-click table > Import/Export Data > Import, Header=Yes, Format=CSV.
--- Keep staging columns as TEXT so dirty values do not break the import.
+-- Team 06: Tuition Fees — Canonical PostgreSQL Staging DDL
+-- Source CSVs: data/universities/{KU,MUET,NED,NUST,QAU}/
+CREATE SCHEMA IF NOT EXISTS staging;
 
-CREATE SCHEMA IF NOT EXISTS fee_dw;
-
-DROP TABLE IF EXISTS fee_dw.stg_fee_types;
-CREATE TABLE fee_dw.stg_fee_types (
-    fee_type_id          TEXT,
-    fee_type_name        TEXT,
-    fee_category         TEXT,
-    is_refundable_flag   TEXT,
-    source_file          TEXT DEFAULT 'fee_types.csv',
-    loaded_at            TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+-- Team 06: Tuition Fees
+-- Managed by core/integration/01_create_schemas_and_staging.sql: staging.stg_fee_types CASCADE;
+CREATE TABLE IF NOT EXISTS staging.stg_fee_types (
+    uni_code            TEXT NOT NULL,
+    source_file         TEXT NOT NULL,
+    fee_type_id         TEXT,
+    fee_type_name       TEXT,
+    fee_category        TEXT,
+    is_refundable_flag  TEXT,
+    loaded_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS fee_dw.stg_fee_challans;
-CREATE TABLE fee_dw.stg_fee_challans (
+-- Managed by core/integration/01_create_schemas_and_staging.sql: staging.stg_fee_challans CASCADE;
+CREATE TABLE IF NOT EXISTS staging.stg_fee_challans (
+    uni_code     TEXT NOT NULL,
+    source_file  TEXT NOT NULL,
+    challan_no   TEXT,
+    student_id   TEXT,
+    fee_type_id  TEXT,
+    amount_due   TEXT,
+    due_date     TEXT,
+    semester     TEXT,
+    loaded_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Managed by core/integration/01_create_schemas_and_staging.sql: staging.stg_bank_payments CASCADE;
+CREATE TABLE IF NOT EXISTS staging.stg_bank_payments (
+    uni_code      TEXT NOT NULL,
+    source_file   TEXT NOT NULL,
+    payment_id    TEXT,
     challan_no    TEXT,
-    student_id    TEXT,
-    fee_type_id   TEXT,
-    amount_due    TEXT,
-    due_date      TEXT,
-    semester      TEXT,
-    source_file   TEXT DEFAULT 'fee_challans.csv',
-    loaded_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    amount_paid   TEXT,
+    payment_date  TEXT,
+    bank          TEXT,
+    loaded_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Import each CSV into its matching staging table.
--- For additional files with the SAME columns, append rows to the same table.
--- If the CSV does not contain source_file, leave it out of the import mapping;
--- the default will identify it as the default source. You can update it after import:
--- UPDATE fee_dw.stg_fee_challans SET source_file='another_challan_file.csv'
--- WHERE source_file='fee_challans.csv' AND loaded_at::date=CURRENT_DATE;
-
--- Quick staging checks
-SELECT 'stg_fee_types' AS table_name, COUNT(*) AS row_count
-FROM fee_dw.stg_fee_types
-UNION ALL
-SELECT 'stg_fee_challans', COUNT(*) FROM fee_dw.stg_fee_challans;
-
-SELECT * FROM fee_dw.stg_fee_types LIMIT 20;
-SELECT * FROM fee_dw.stg_fee_challans LIMIT 20;
