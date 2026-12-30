@@ -11,16 +11,6 @@
 --   5. dw.dim_student (2,000 operational enrolled students enriched with graduates)
 -- =============================================================================
 
--- Refresh analytical views, preserve warehouse tables and natural-key members
-DROP VIEW IF EXISTS dw.v_alumni_employment_summary CASCADE;
-DROP VIEW IF EXISTS dw.v_fee_collection_summary CASCADE;
-DROP VIEW IF EXISTS dw.v_university_executive_summary CASCADE;
-DROP VIEW IF EXISTS dw.v_program_dashboard CASCADE;
-DROP VIEW IF EXISTS dw.v_facility_ratios CASCADE;
-DROP VIEW IF EXISTS dw.v_hostel_occupancy CASCADE;
-
-
-
 -- -----------------------------------------------------------------------------
 -- 1. dw.dim_university
 -- -----------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 -- =============================================================================
 -- HEC University Connect Data Warehouse (Neon / PostgreSQL 18)
--- Step 05: Domain Dimensions, Fact Tables, Bridge & Analytical Views (dw)
+-- Step 05: Domain Dimensions, Fact Tables & Bridge (dw)
 -- =============================================================================
 -- Exact official spec: 12 dimensions + 10 facts + 1 bridge = 23 base tables.
 -- Persistent tables use natural/grain-key upserts for recurring loads.
@@ -8,7 +8,7 @@
 --   7 domain dimensions (here)
 --  10 fact tables (here)
 --   1 bridge table (here)
---   6 analytical views (here, incl. v_facility_ratios & v_hostel_occupancy)
+--   Reporting measures are defined in Power BI from these base tables.
 -- =============================================================================
 
 -- =============================================================================
@@ -625,7 +625,7 @@ ON CONFLICT (publication_key, faculty_key) DO UPDATE
 SET author_order = EXCLUDED.author_order;
 
 -- -----------------------------------------------------------------------------
--- 9. Team 09: fact_facility_snapshot (hostel detail exposed as v_hostel_occupancy)
+-- 9. Team 09: fact_facility_snapshot (hostel detail remains in clean)
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS dw.fact_facility_snapshot (
     snapshot_key       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -714,117 +714,3 @@ SET placement_id = EXCLUDED.placement_id,
 
 CREATE INDEX IF NOT EXISTS ix_fact_alum_uni ON dw.fact_alumni_placement(university_key);
 CREATE INDEX IF NOT EXISTS ix_fact_alum_emp ON dw.fact_alumni_placement(employer_key);
-
--- =============================================================================
--- PART C: ANALYTICAL VIEWS
--- =============================================================================
-
--- Team 02 dashboard view
-CREATE VIEW dw.v_program_dashboard AS
-SELECT
-    u.uni_code,
-    u.university_name,
-    p.program_code,
-    p.program_name,
-    p.department,
-    p.degree_level,
-    f.academic_year,
-    f.seats,
-    f.enrolled_count,
-    f.courses_offered,
-    ROUND(100.0 * f.enrolled_count / NULLIF(f.seats, 0), 2) AS seat_fill_pct
-FROM dw.fact_program_offering f
-JOIN dw.dim_university u ON u.university_key = f.university_key
-JOIN dw.dim_program p    ON p.program_key = f.program_key;
-
--- Team 06 fee collection summary view
-CREATE VIEW dw.v_fee_collection_summary AS
-SELECT
-    u.uni_code,
-    u.university_name,
-    ft.fee_type_name,
-    ft.fee_category,
-    f.semester_code,
-    COUNT(*)                                                                  AS total_challans,
-    COUNT(*) FILTER (WHERE f.is_paid)                                         AS paid_challans,
-    SUM(f.amount_due_pkr)                                                     AS total_billed_pkr,
-    SUM(f.amount_paid_pkr)                                                    AS total_collected_pkr,
-    SUM(f.outstanding_pkr)                                                    AS total_outstanding_pkr,
-    ROUND(100.0 * SUM(f.amount_paid_pkr) / NULLIF(SUM(f.amount_due_pkr), 0), 2) AS collection_rate_pct
-FROM dw.fact_fee_payment f
-JOIN dw.dim_university u ON u.university_key = f.university_key
-JOIN dw.dim_fee_type ft  ON ft.fee_type_key = f.fee_type_key
-GROUP BY u.uni_code, u.university_name, ft.fee_type_name, ft.fee_category, f.semester_code;
-
--- Team 09 facility ratios view (official spec deliverable)
-CREATE VIEW dw.v_facility_ratios AS
-SELECT
-    u.uni_code,
-    u.university_name,
-    ft.facility_type_id,
-    ft.facility_type_name,
-    ft.facility_group,
-    ft.unit_name,
-    f.snapshot_year,
-    f.units_available,
-    f.capacity,
-    f.occupied,
-    ROUND(100.0 * f.occupied / NULLIF(f.capacity, 0), 2) AS utilization_pct,
-    ROUND(f.capacity::numeric / NULLIF(f.units_available, 0), 2) AS capacity_per_unit
-FROM dw.fact_facility_snapshot f
-JOIN dw.dim_university u     ON u.university_key = f.university_key
-JOIN dw.dim_facility_type ft ON ft.facility_type_key = f.facility_type_key;
-
--- Team 09 hostel occupancy view (keeps 23 base tables exact while preserving hostel data)
-CREATE VIEW dw.v_hostel_occupancy AS
-SELECT
-    u.uni_code,
-    u.university_name,
-    h.year AS snapshot_year,
-    h.hostel_name,
-    h.rooms,
-    h.capacity,
-    h.students_living,
-    ROUND(100.0 * h.students_living / NULLIF(h.capacity, 0), 2) AS occupancy_pct
-FROM clean.hostel_occupancy h
-JOIN dw.dim_university u ON u.uni_code = h.uni_code;
-
--- Team 10 alumni employment summary view
-CREATE VIEW dw.v_alumni_employment_summary AS
-SELECT
-    u.uni_code,
-    u.university_name,
-    f.graduation_year,
-    COUNT(*)                                                                  AS total_graduates,
-    COUNT(*) FILTER (WHERE f.is_employed)                                     AS employed_graduates,
-    ROUND(100.0 * COUNT(*) FILTER (WHERE f.is_employed) / NULLIF(COUNT(*), 0), 2) AS employment_rate_pct,
-    ROUND(AVG(f.final_cgpa), 2)                                               AS avg_cgpa,
-    ROUND(AVG(f.start_salary_pkr) FILTER (WHERE f.is_employed), 2)            AS avg_start_salary_pkr,
-    ROUND(AVG(f.months_to_job) FILTER (WHERE f.is_employed), 2)               AS avg_months_to_job
-FROM dw.fact_alumni_placement f
-JOIN dw.dim_university u ON u.university_key = f.university_key
-GROUP BY u.uni_code, u.university_name, f.graduation_year;
-
--- Cross-domain HEC executive scorecard view
-CREATE VIEW dw.v_university_executive_summary AS
-SELECT
-    u.uni_code,
-    u.university_name,
-    u.city,
-    u.province,
-    (SELECT COUNT(*) FROM dw.fact_admission fa WHERE fa.university_key = u.university_key) AS total_applicants,
-    (SELECT COUNT(*) FROM dw.fact_admission fa WHERE fa.university_key = u.university_key AND fa.is_admitted) AS total_admitted,
-    (SELECT COUNT(*) FROM dw.dim_student s WHERE s.university_key = u.university_key) AS active_students,
-    (SELECT COUNT(*) FROM dw.dim_faculty f WHERE f.university_key = u.university_key) AS total_faculty,
-    (SELECT COUNT(*) FROM dw.fact_publication p WHERE p.university_key = u.university_key) AS total_publications,
-    (SELECT COALESCE(SUM(p.citations_count), 0) FROM dw.fact_publication p WHERE p.university_key = u.university_key) AS total_citations,
-    (SELECT ROUND(AVG(e.attendance_percent), 2) FROM dw.fact_enrollment e WHERE e.university_key = u.university_key) AS avg_attendance_pct,
-    (SELECT ROUND(100.0 * SUM(fe.pass_flag) / NULLIF(COUNT(*), 0), 2) FROM dw.fact_exam_result fe WHERE fe.university_key = u.university_key) AS exam_pass_rate_pct,
-    (SELECT ROUND(100.0 * SUM(fp.amount_paid_pkr) / NULLIF(SUM(fp.amount_due_pkr), 0), 2) FROM dw.fact_fee_payment fp WHERE fp.university_key = u.university_key) AS fee_collection_rate_pct,
-    (SELECT COALESCE(SUM(sa.amount_awarded_pkr), 0)
-       FROM dw.fact_scholarship_award sa
-      WHERE sa.university_key = u.university_key AND sa.award_status = 'Approved') AS approved_scholarships_pkr,
-    (SELECT ROUND(100.0 * COUNT(*) FILTER (WHERE ap.is_employed) / NULLIF(COUNT(*), 0), 2)
-       FROM dw.fact_alumni_placement ap WHERE ap.university_key = u.university_key) AS alumni_employment_rate_pct
-FROM dw.dim_university u
-ORDER BY u.uni_code;

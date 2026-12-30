@@ -12,7 +12,6 @@ For the current integrated runbook and release status, see [INTEGRATION_FLOW.md]
 ## Owned Warehouse Objects
 - `dw.dim_fee_type (6 types)`
 - `dw.fact_fee_payment (6,000 rows)`
-- `dw.v_fee_collection_summary (view)`
 
 ## Shared Dimensions Protected (Owned by Core)
 - `dim_student`
@@ -22,7 +21,7 @@ For the current integrated runbook and release status, see [INTEGRATION_FLOW.md]
 ## Canonical PostgreSQL Files
 - [01_staging/01_staging.sql](01_staging/01_staging.sql) — Raw `TEXT` staging DDL (`IF NOT EXISTS`)
 - [02_clean/02_clean.sql](02_clean/02_clean.sql) — Cleaning, normalization, deduplication, DQ flags
-- [03_model/03_dw.sql](03_model/03_dw.sql) — Team dimensions, facts, bridge, and views
+- [03_model/03_dw.sql](03_model/03_dw.sql) — Team facts and indexes; Power BI measures use base tables
 - [04_tests/04_tests.sql](04_tests/04_tests.sql) — Row count, grain, range, and orphan FK tests
 
 ## Integration Notes

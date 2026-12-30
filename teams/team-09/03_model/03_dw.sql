@@ -50,38 +50,3 @@ FROM clean.facilities f
 JOIN dw.dim_university u     ON u.uni_code = f.uni_code
 JOIN dw.dim_facility_type ft ON ft.facility_type_id = f.facility_type_id;
 
--- -----------------------------------------------------------------------------
-
--- Team 09 facility ratios view (official spec deliverable)
-CREATE VIEW dw.v_facility_ratios AS
-SELECT
-    u.uni_code,
-    u.university_name,
-    ft.facility_type_id,
-    ft.facility_type_name,
-    ft.facility_group,
-    ft.unit_name,
-    f.snapshot_year,
-    f.units_available,
-    f.capacity,
-    f.occupied,
-    ROUND(100.0 * f.occupied / NULLIF(f.capacity, 0), 2) AS utilization_pct,
-    ROUND(f.capacity::numeric / NULLIF(f.units_available, 0), 2) AS capacity_per_unit
-FROM dw.fact_facility_snapshot f
-JOIN dw.dim_university u     ON u.university_key = f.university_key
-JOIN dw.dim_facility_type ft ON ft.facility_type_key = f.facility_type_key;
-
--- Team 09 hostel occupancy view (keeps 23 base tables exact while preserving hostel data)
-CREATE VIEW dw.v_hostel_occupancy AS
-SELECT
-    u.uni_code,
-    u.university_name,
-    h.year AS snapshot_year,
-    h.hostel_name,
-    h.rooms,
-    h.capacity,
-    h.students_living,
-    ROUND(100.0 * h.students_living / NULLIF(h.capacity, 0), 2) AS occupancy_pct
-FROM clean.hostel_occupancy h
-JOIN dw.dim_university u ON u.uni_code = h.uni_code;
-

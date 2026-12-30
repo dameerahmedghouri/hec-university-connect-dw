@@ -45,6 +45,7 @@ def main() -> None:
     start = time.perf_counter()
     with psycopg.connect(database_url) as conn:
         run_sql_file(conn, INTEGRATION_DIR / "01_create_schemas_and_staging.sql")
+        run_sql_file(conn, INTEGRATION_DIR / "00_remove_dw_reporting_views.sql")
 
         t0 = time.perf_counter()
         loader = import_module("02_load_staging")
@@ -83,23 +84,7 @@ def main() -> None:
             for row in cur.fetchall():
                 print(f"  {row[0]:<24s} {row[1]:>8,d} {row[2]:>8,d} {row[3]:>9,d} {row[4]:>8,d}")
 
-        print(f"\n=== EXECUTIVE SUMMARY (dw.v_university_executive_summary) ===")
-        with conn.cursor() as cur:
-            cur.execute("""
-                SELECT uni_code, total_applicants, total_admitted, active_students,
-                       total_faculty, total_publications, fee_collection_rate_pct,
-                       exam_pass_rate_pct, alumni_employment_rate_pct
-                FROM dw.v_university_executive_summary;
-            """)
-            print(
-                f"  {'uni':<5s} {'apps':>5s} {'adm':>5s} {'stud':>5s} {'fac':>4s} "
-                f"{'pubs':>5s} {'fee%':>7s} {'pass%':>7s} {'emp%':>7s}"
-            )
-            for row in cur.fetchall():
-                print(
-                    f"  {row[0]:<5s} {row[1]:>5d} {row[2]:>5d} {row[3]:>5d} {row[4]:>4d} "
-                    f"{row[5]:>5d} {row[6]:>7} {row[7]:>7} {row[8]:>7}"
-                )
+        print("\nPower BI reporting uses the dw base tables; no summary views are queried.")
 
     elapsed = time.perf_counter() - start
     print(f"\nPipeline finished in {elapsed:.2f}s — {len(results) - failed}/{len(results)} tests PASSED.")

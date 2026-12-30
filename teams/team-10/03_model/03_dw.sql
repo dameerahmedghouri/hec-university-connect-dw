@@ -62,25 +62,3 @@ JOIN dw.dim_employer e   ON e.employer_id = es.employer_id;
 
 CREATE INDEX ix_fact_alum_uni ON dw.fact_alumni_placement(university_key);
 CREATE INDEX ix_fact_alum_emp ON dw.fact_alumni_placement(employer_key);
-
--- =============================================================================
-
--- Team 10 alumni employment summary view
-CREATE VIEW dw.v_alumni_employment_summary AS
-SELECT
-    u.uni_code,
-    u.university_name,
-    f.graduation_year,
-    COUNT(*)                                                                  AS total_graduates,
-    COUNT(*) FILTER (WHERE f.is_employed)                                     AS employed_graduates,
-    ROUND(100.0 * COUNT(*) FILTER (WHERE f.is_employed) / NULLIF(COUNT(*), 0), 2) AS employment_rate_pct,
-    ROUND(AVG(f.final_cgpa), 2)                                               AS avg_cgpa,
-    ROUND(AVG(f.start_salary_pkr) FILTER (WHERE f.is_employed), 2)            AS avg_start_salary_pkr,
-    ROUND(AVG(f.months_to_job) FILTER (WHERE f.is_employed), 2)               AS avg_months_to_job
-FROM dw.fact_alumni_placement f
-JOIN dw.dim_university u ON u.university_key = f.university_key
-GROUP BY u.uni_code, u.university_name, f.graduation_year;
-
--- Cross-domain HEC executive scorecard view
-CREATE VIEW dw.v_university_executive_summary AS
-SELECT
