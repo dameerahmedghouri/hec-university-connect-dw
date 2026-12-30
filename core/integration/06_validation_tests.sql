@@ -6,11 +6,29 @@
 -- =============================================================================
 
 WITH tests AS (
+    -- 0. Exact official spec table count (12 dims + 10 facts + 1 bridge = 23)
+    SELECT 'S01' AS test_id, 'Exact spec: 12 dim tables in dw' AS test_name,
+           ABS((SELECT count(*) FROM information_schema.tables
+                WHERE table_schema = 'dw' AND table_type = 'BASE TABLE' AND table_name LIKE 'dim_%') - 12)::bigint AS bad_rows
+    UNION ALL
+    SELECT 'S02', 'Exact spec: 10 fact tables in dw',
+           ABS((SELECT count(*) FROM information_schema.tables
+                WHERE table_schema = 'dw' AND table_type = 'BASE TABLE' AND table_name LIKE 'fact_%') - 10)
+    UNION ALL
+    SELECT 'S03', 'Exact spec: 1 bridge table in dw',
+           ABS((SELECT count(*) FROM information_schema.tables
+                WHERE table_schema = 'dw' AND table_type = 'BASE TABLE' AND table_name LIKE 'bridge_%') - 1)
+    UNION ALL
+    SELECT 'S04', 'Exact spec: 23 total base tables in dw',
+           ABS((SELECT count(*) FROM information_schema.tables
+                WHERE table_schema = 'dw' AND table_type = 'BASE TABLE') - 23)
+
     -- 1. Staging-to-clean reconciliation (staging = clean + rejected)
-    SELECT 'R01' AS test_id, 'Reconcile stg_applicants = clean + rejected' AS test_name,
+    UNION ALL
+    SELECT 'R01', 'Reconcile stg_applicants = clean + rejected',
            ABS((SELECT count(*) FROM staging.stg_applicants)
                - (SELECT count(*) FROM clean.applicants)
-               - (SELECT count(*) FROM clean.etl_rejected_records WHERE source_table = 'stg_applicants'))::bigint AS bad_rows
+               - (SELECT count(*) FROM clean.etl_rejected_records WHERE source_table = 'stg_applicants'))
     UNION ALL
     SELECT 'R02', 'Reconcile stg_admission_status = clean + rejected',
            ABS((SELECT count(*) FROM staging.stg_admission_status)
@@ -51,8 +69,8 @@ WITH tests AS (
     SELECT 'C04', 'dim_faculty has 150 faculty members',
            ABS((SELECT count(*) FROM dw.dim_faculty) - 150)
     UNION ALL
-    SELECT 'C05', 'dim_applicant has 2,600 applicants',
-           ABS((SELECT count(*) FROM dw.dim_applicant) - 2600)
+    SELECT 'C05', 'fact_admission has 2,600 unique applicants',
+           ABS((SELECT count(*) FROM dw.fact_admission) - 2600)
     UNION ALL
     SELECT 'C06', 'fact_exam_result has 9,444 deduplicated rows',
            ABS((SELECT count(*) FROM dw.fact_exam_result) - 9444)
@@ -81,12 +99,12 @@ WITH tests AS (
     UNION ALL
     SELECT 'F01', 'fact_admission orphan keys',
            (SELECT count(*) FROM dw.fact_admission f
-            LEFT JOIN dw.dim_applicant a ON a.applicant_key = f.applicant_key
             LEFT JOIN dw.dim_university u ON u.university_key = f.university_key
             LEFT JOIN dw.dim_program p ON p.program_key = f.program_key
-            LEFT JOIN dw.dim_date d ON d.date_key = f.admission_date_key
-            WHERE a.applicant_key IS NULL OR u.university_key IS NULL
-               OR p.program_key IS NULL OR d.date_key IS NULL)
+            LEFT JOIN dw.dim_date d1 ON d1.date_key = f.dob_date_key
+            LEFT JOIN dw.dim_date d2 ON d2.date_key = f.admission_date_key
+            WHERE u.university_key IS NULL OR p.program_key IS NULL
+               OR d1.date_key IS NULL OR d2.date_key IS NULL)
     UNION ALL
     SELECT 'F02', 'fact_enrollment orphan keys',
            (SELECT count(*) FROM dw.fact_enrollment f
@@ -118,11 +136,10 @@ WITH tests AS (
     SELECT 'F05', 'fact_scholarship_award orphan keys',
            (SELECT count(*) FROM dw.fact_scholarship_award f
             LEFT JOIN dw.dim_student s ON s.student_key = f.student_key
-            LEFT JOIN dw.dim_scholarship_program sp ON sp.scholarship_key = f.scholarship_key
-            LEFT JOIN dw.dim_award_status st ON st.status_key = f.status_key
+            LEFT JOIN dw.dim_scholarship sp ON sp.scholarship_key = f.scholarship_key
             LEFT JOIN dw.dim_date d ON d.date_key = f.award_date_key
             WHERE s.student_key IS NULL OR sp.scholarship_key IS NULL
-               OR st.status_key IS NULL OR d.date_key IS NULL)
+               OR d.date_key IS NULL)
     UNION ALL
     SELECT 'F06', 'fact_publication & bridge_paper_author orphan keys',
            (SELECT count(*) FROM dw.fact_publication f
@@ -167,8 +184,9 @@ WITH tests AS (
             WHERE attendance_percent < 0 OR attendance_percent > 100)
     UNION ALL
     SELECT 'Q05', 'No unstandardized gender/status strings',
-           (SELECT count(*) FROM dw.dim_applicant WHERE gender NOT IN ('Male', 'Female', 'Unknown'))
+           (SELECT count(*) FROM dw.fact_admission WHERE gender NOT IN ('Male', 'Female', 'Unknown'))
            + (SELECT count(*) FROM dw.dim_faculty WHERE gender NOT IN ('Male', 'Female', 'Unknown'))
+           + (SELECT count(*) FROM dw.fact_scholarship_award WHERE award_status NOT IN ('Approved', 'Pending', 'Rejected'))
            + (SELECT count(*) FROM dw.fact_alumni_placement WHERE employment_status NOT IN ('Employed', 'Unemployed'))
 
     -- 6. Financial reconciliation totals (clean vs dw)
@@ -187,10 +205,11 @@ WITH tests AS (
 
     -- 7. Analytical view smoke checks
     UNION ALL
-    SELECT 'V01', 'Analytical views return expected rows',
+    SELECT 'V01', 'All 6 analytical views return expected rows',
            CASE WHEN (SELECT count(*) FROM dw.v_university_executive_summary) = 5
                  AND (SELECT count(*) FROM dw.v_program_dashboard) = 150
                  AND (SELECT count(*) FROM dw.v_facility_ratios) = 160
+                 AND (SELECT count(*) FROM dw.v_hostel_occupancy) = 60
                  AND (SELECT count(*) FROM dw.v_fee_collection_summary) > 0
                  AND (SELECT count(*) FROM dw.v_alumni_employment_summary) > 0
                 THEN 0 ELSE 1 END

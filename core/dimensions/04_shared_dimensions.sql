@@ -2,22 +2,22 @@
 -- HEC University Connect Data Warehouse (Neon / PostgreSQL 18)
 -- Step 04: Authoritative Conformed Shared Dimensions (dw schema)
 -- =============================================================================
--- Centralizes shared dimensions owned by Core Team to eliminate DROP/CREATE
--- conflicts across teams:
---   - dw.dim_university
---   - dw.dim_date (2002-01-01..2026-12-31 + 19000101 unknown sentinel)
---   - dw.dim_program
---   - dw.dim_faculty
---   - dw.dim_student (2,000 operational enrolled students enriched with graduates)
---   - dw.dim_applicant (2,600 applicants with demographics)
+-- Exact official spec: 12 dimensions + 10 facts + 1 bridge = 23 base tables.
+-- This script owns the 5 shared dimensions:
+--   1. dw.dim_university
+--   2. dw.dim_date (2002-01-01..2026-12-31 + 19000101 unknown sentinel)
+--   3. dw.dim_program
+--   4. dw.dim_faculty
+--   5. dw.dim_student (2,000 operational enrolled students enriched with graduates)
 -- =============================================================================
 
--- Tear down dependent dw objects safely before rebuilding shared dims (full refresh)
+-- Tear down dependent dw objects safely before rebuilding (full refresh)
 DROP VIEW IF EXISTS dw.v_alumni_employment_summary CASCADE;
 DROP VIEW IF EXISTS dw.v_fee_collection_summary CASCADE;
 DROP VIEW IF EXISTS dw.v_university_executive_summary CASCADE;
 DROP VIEW IF EXISTS dw.v_program_dashboard CASCADE;
 DROP VIEW IF EXISTS dw.v_facility_ratios CASCADE;
+DROP VIEW IF EXISTS dw.v_hostel_occupancy CASCADE;
 
 DROP TABLE IF EXISTS dw.bridge_paper_author CASCADE;
 DROP TABLE IF EXISTS dw.fact_alumni_placement CASCADE;
@@ -37,6 +37,7 @@ DROP TABLE IF EXISTS dw.dim_facility_type CASCADE;
 DROP TABLE IF EXISTS dw.dim_journal CASCADE;
 DROP TABLE IF EXISTS dw.dim_award_status CASCADE;
 DROP TABLE IF EXISTS dw.dim_scholarship_program CASCADE;
+DROP TABLE IF EXISTS dw.dim_scholarship CASCADE;
 DROP TABLE IF EXISTS dw.dim_fee_type CASCADE;
 DROP TABLE IF EXISTS dw.dim_grade CASCADE;
 DROP TABLE IF EXISTS dw.dim_course CASCADE;
@@ -172,8 +173,8 @@ ORDER BY f.faculty_id;
 -- -----------------------------------------------------------------------------
 -- 5. dw.dim_student (2,000 unique operational students across all student facts)
 --    NOTE: Source applicants.csv uses APP-UNI-NNNNN with no foreign key link
---    to operational UNI-YY-NNNNN IDs, so dim_student is conformed from the
---    authoritative union of operational student_ids and enriched with graduates.
+--    to operational UNI-YY-NNNNN IDs, so applicant demographics live directly
+--    on dw.fact_admission (zero fabricated mappings, zero orphan FKs).
 -- -----------------------------------------------------------------------------
 CREATE TABLE dw.dim_student (
     student_key      INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -207,35 +208,3 @@ FROM all_students s
 JOIN dw.dim_university u ON u.uni_code = split_part(s.student_id, '-', 1)
 LEFT JOIN clean.graduates g ON g.student_id = s.student_id
 ORDER BY s.student_id;
-
--- -----------------------------------------------------------------------------
--- 6. dw.dim_applicant (2,600 unique admission applicants with demographics)
--- -----------------------------------------------------------------------------
-CREATE TABLE dw.dim_applicant (
-    applicant_key   INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    applicant_id    VARCHAR(25)  NOT NULL UNIQUE,
-    university_key  INT          NOT NULL REFERENCES dw.dim_university(university_key),
-    full_name       VARCHAR(120) NOT NULL,
-    gender          VARCHAR(15)  NOT NULL,
-    dob_date_key    INT          NOT NULL REFERENCES dw.dim_date(date_key),
-    home_city       VARCHAR(60)  NOT NULL,
-    home_province   VARCHAR(60)  NOT NULL,
-    home_area_type  VARCHAR(20)  NOT NULL
-);
-
-INSERT INTO dw.dim_applicant (
-    applicant_id, university_key, full_name, gender, dob_date_key,
-    home_city, home_province, home_area_type
-)
-SELECT
-    a.applicant_id,
-    u.university_key,
-    a.full_name,
-    a.gender,
-    clean.to_date_key(a.dob),
-    a.home_city,
-    a.home_province,
-    a.home_area_type
-FROM clean.applicants a
-JOIN dw.dim_university u ON u.uni_code = a.uni_code
-ORDER BY a.applicant_id;

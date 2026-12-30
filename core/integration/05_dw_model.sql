@@ -2,13 +2,16 @@
 -- HEC University Connect Data Warehouse (Neon / PostgreSQL 18)
 -- Step 05: Domain Dimensions, Fact Tables, Bridge & Analytical Views (dw)
 -- =============================================================================
--- Covers all 10 team domains with full referential integrity, constraints,
--- indexes, and cross-university analytical views.
--- Depends on: 04_shared_dimensions.sql
+-- Exact official spec: 12 dimensions + 10 facts + 1 bridge = 23 base tables.
+--   5 shared dimensions (in 04_shared_dimensions.sql)
+--   7 domain dimensions (here)
+--  10 fact tables (here)
+--   1 bridge table (here)
+--   6 analytical views (here, incl. v_facility_ratios & v_hostel_occupancy)
 -- =============================================================================
 
 -- =============================================================================
--- PART A: DOMAIN DIMENSIONS
+-- PART A: 7 DOMAIN DIMENSIONS
 -- =============================================================================
 
 -- Team 04: Courses (11 canonical courses)
@@ -65,8 +68,8 @@ SELECT fee_type_id, fee_type_name, fee_category, is_refundable
 FROM clean.fee_types
 ORDER BY fee_type_id;
 
--- Team 07: Scholarship Programs & Award Status
-CREATE TABLE dw.dim_scholarship_program (
+-- Team 07: Scholarships (8 schemes)
+CREATE TABLE dw.dim_scholarship (
     scholarship_key   INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     scholarship_id    VARCHAR(10)   NOT NULL UNIQUE,
     scholarship_name  VARCHAR(150)  NOT NULL,
@@ -75,23 +78,12 @@ CREATE TABLE dw.dim_scholarship_program (
     max_amount_pkr    NUMERIC(12,2) NOT NULL CHECK (max_amount_pkr > 0)
 );
 
-INSERT INTO dw.dim_scholarship_program (
+INSERT INTO dw.dim_scholarship (
     scholarship_id, scholarship_name, scholarship_type, funder, max_amount_pkr
 )
 SELECT scholarship_id, scholarship_name, scholarship_type, funder, max_amount_pkr
 FROM clean.scholarship_programs
 ORDER BY scholarship_id;
-
-CREATE TABLE dw.dim_award_status (
-    status_key         SMALLINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    status_name        VARCHAR(20) NOT NULL UNIQUE,
-    is_final_decision  BOOLEAN     NOT NULL
-);
-
-INSERT INTO dw.dim_award_status (status_name, is_final_decision) VALUES
-    ('Approved', TRUE),
-    ('Pending',  FALSE),
-    ('Rejected', TRUE);
 
 -- Team 08: Journals (10 journals)
 CREATE TABLE dw.dim_journal (
@@ -140,16 +132,23 @@ FROM clean.employers
 ORDER BY employer_id;
 
 -- =============================================================================
--- PART B: FACT TABLES & BRIDGE (ALL 10 TEAMS)
+-- PART B: 10 FACT TABLES + 1 BRIDGE TABLE
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
--- Team 01: fact_admission (Grain: 1 row per applicant)
+-- 1. Team 01: fact_admission (Grain: 1 row per applicant)
+--    Stores applicant demographics directly because source APP-UNI-NNNNN IDs
+--    have no cross-walk column to operational UNI-YY-NNNNN student_ids.
 -- -----------------------------------------------------------------------------
 CREATE TABLE dw.fact_admission (
     admission_key       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     applicant_id        VARCHAR(25)  NOT NULL UNIQUE,
-    applicant_key       INT          NOT NULL REFERENCES dw.dim_applicant(applicant_key),
+    full_name           VARCHAR(120) NOT NULL,
+    gender              VARCHAR(15)  NOT NULL,
+    dob_date_key        INT          NOT NULL REFERENCES dw.dim_date(date_key),
+    home_city           VARCHAR(60)  NOT NULL,
+    home_province       VARCHAR(60)  NOT NULL,
+    home_area_type      VARCHAR(20)  NOT NULL,
     university_key      INT          NOT NULL REFERENCES dw.dim_university(university_key),
     program_key         INT          NOT NULL REFERENCES dw.dim_program(program_key),
     admission_date_key  INT          NOT NULL REFERENCES dw.dim_date(date_key),
@@ -160,12 +159,19 @@ CREATE TABLE dw.fact_admission (
 );
 
 INSERT INTO dw.fact_admission (
-    applicant_id, applicant_key, university_key, program_key,
-    admission_date_key, admission_status, is_admitted, merit_no, entry_test_marks
+    applicant_id, full_name, gender, dob_date_key,
+    home_city, home_province, home_area_type,
+    university_key, program_key, admission_date_key,
+    admission_status, is_admitted, merit_no, entry_test_marks
 )
 SELECT
     a.applicant_id,
-    da.applicant_key,
+    a.full_name,
+    a.gender,
+    clean.to_date_key(a.dob),
+    a.home_city,
+    a.home_province,
+    a.home_area_type,
     u.university_key,
     p.program_key,
     clean.to_date_key(a.admission_date),
@@ -175,7 +181,6 @@ SELECT
     a.entry_test_marks
 FROM clean.applicants a
 JOIN clean.admission_status s  ON s.applicant_id = a.applicant_id
-JOIN dw.dim_applicant da       ON da.applicant_id = a.applicant_id
 JOIN dw.dim_university u       ON u.uni_code = a.uni_code
 JOIN dw.dim_program p          ON p.program_code = a.program_code;
 
@@ -184,7 +189,7 @@ CREATE INDEX ix_fact_adm_prog ON dw.fact_admission(program_key);
 CREATE INDEX ix_fact_adm_date ON dw.fact_admission(admission_date_key);
 
 -- -----------------------------------------------------------------------------
--- Team 02: fact_program_offering (Grain: 1 row per university x program x year)
+-- 2. Team 02: fact_program_offering (Grain: 1 row per university x program x year)
 -- -----------------------------------------------------------------------------
 CREATE TABLE dw.fact_program_offering (
     offering_key     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -215,7 +220,7 @@ CREATE INDEX ix_fact_po_uni  ON dw.fact_program_offering(university_key);
 CREATE INDEX ix_fact_po_prog ON dw.fact_program_offering(program_key);
 
 -- -----------------------------------------------------------------------------
--- Team 03: fact_faculty_year (Grain: 1 row per faculty x year)
+-- 3. Team 03: fact_faculty_year (Grain: 1 row per faculty x year)
 -- -----------------------------------------------------------------------------
 CREATE TABLE dw.fact_faculty_year (
     faculty_year_key  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -249,7 +254,7 @@ CREATE INDEX ix_fact_fy_uni ON dw.fact_faculty_year(university_key);
 CREATE INDEX ix_fact_fy_fac ON dw.fact_faculty_year(faculty_key);
 
 -- -----------------------------------------------------------------------------
--- Team 04: fact_enrollment (Grain: 1 row per enrollment / student x section)
+-- 4. Team 04: fact_enrollment (Grain: 1 row per enrollment / student x section)
 -- -----------------------------------------------------------------------------
 CREATE TABLE dw.fact_enrollment (
     enrollment_key          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -299,8 +304,7 @@ CREATE INDEX ix_fact_enr_course ON dw.fact_enrollment(course_key);
 CREATE INDEX ix_fact_enr_fac    ON dw.fact_enrollment(faculty_key);
 
 -- -----------------------------------------------------------------------------
--- Team 05: fact_exam_result (Grain: 1 row per student x course x semester)
---          9,444 rows after deduplicating 556 duplicate attempts in clean layer.
+-- 5. Team 05: fact_exam_result (Grain: 1 row per student x course x semester)
 -- -----------------------------------------------------------------------------
 CREATE TABLE dw.fact_exam_result (
     result_key           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -358,7 +362,7 @@ CREATE INDEX ix_fact_exam_course ON dw.fact_exam_result(course_key);
 CREATE INDEX ix_fact_exam_grade  ON dw.fact_exam_result(grade_key);
 
 -- -----------------------------------------------------------------------------
--- Team 06: fact_fee_payment (Grain: 1 row per fee challan, left-joined payments)
+-- 6. Team 06: fact_fee_payment (Grain: 1 row per fee challan)
 -- -----------------------------------------------------------------------------
 CREATE TABLE dw.fact_fee_payment (
     fee_payment_key   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -407,23 +411,25 @@ CREATE INDEX ix_fact_fee_uni ON dw.fact_fee_payment(university_key);
 CREATE INDEX ix_fact_fee_ft  ON dw.fact_fee_payment(fee_type_key);
 
 -- -----------------------------------------------------------------------------
--- Team 07: fact_scholarship_award (Grain: 1 row per scholarship award)
+-- 7. Team 07: fact_scholarship_award (Grain: 1 row per scholarship award)
+--    award_status stored as degenerate dimension (no extra dim_award_status).
 -- -----------------------------------------------------------------------------
 CREATE TABLE dw.fact_scholarship_award (
     award_key            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     award_id             VARCHAR(25)   NOT NULL UNIQUE,
     student_key          INT           NOT NULL REFERENCES dw.dim_student(student_key),
     university_key       INT           NOT NULL REFERENCES dw.dim_university(university_key),
-    scholarship_key      INT           NOT NULL REFERENCES dw.dim_scholarship_program(scholarship_key),
+    scholarship_key      INT           NOT NULL REFERENCES dw.dim_scholarship(scholarship_key),
     award_date_key       INT           NOT NULL REFERENCES dw.dim_date(date_key),
-    status_key           SMALLINT      NOT NULL REFERENCES dw.dim_award_status(status_key),
+    award_status         VARCHAR(20)   NOT NULL CHECK (award_status IN ('Approved', 'Pending', 'Rejected')),
+    is_final_decision    BOOLEAN       NOT NULL,
     amount_awarded_pkr   NUMERIC(12,2) NOT NULL CHECK (amount_awarded_pkr >= 0),
     exceeds_program_max  BOOLEAN       NOT NULL
 );
 
 INSERT INTO dw.fact_scholarship_award (
     award_id, student_key, university_key, scholarship_key,
-    award_date_key, status_key, amount_awarded_pkr, exceeds_program_max
+    award_date_key, award_status, is_final_decision, amount_awarded_pkr, exceeds_program_max
 )
 SELECT
     sa.award_id,
@@ -431,14 +437,14 @@ SELECT
     u.university_key,
     sp.scholarship_key,
     clean.to_date_key(sa.award_date),
-    st.status_key,
+    sa.status_name,
+    (sa.status_name IN ('Approved', 'Rejected')),
     sa.amount_awarded_pkr,
     (sa.amount_awarded_pkr > sp.max_amount_pkr)
 FROM clean.scholarship_awards sa
-JOIN dw.dim_student s              ON s.student_id = sa.student_id
-JOIN dw.dim_university u           ON u.uni_code = sa.uni_code
-JOIN dw.dim_scholarship_program sp ON sp.scholarship_id = sa.scholarship_id
-JOIN dw.dim_award_status st        ON st.status_name = sa.status_name;
+JOIN dw.dim_student s      ON s.student_id = sa.student_id
+JOIN dw.dim_university u   ON u.uni_code = sa.uni_code
+JOIN dw.dim_scholarship sp ON sp.scholarship_id = sa.scholarship_id;
 
 CREATE INDEX ix_fact_sch_stu ON dw.fact_scholarship_award(student_key);
 CREATE INDEX ix_fact_sch_uni ON dw.fact_scholarship_award(university_key);
@@ -446,7 +452,7 @@ CREATE INDEX ix_fact_sch_prg ON dw.fact_scholarship_award(scholarship_key);
 CREATE INDEX ix_fact_sch_dt  ON dw.fact_scholarship_award(award_date_key);
 
 -- -----------------------------------------------------------------------------
--- Team 08: fact_publication & bridge_paper_author
+-- 8. Team 08: fact_publication & bridge_paper_author
 -- -----------------------------------------------------------------------------
 CREATE TABLE dw.fact_publication (
     publication_key             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -482,6 +488,7 @@ JOIN dw.dim_journal j    ON j.journal_id = pub.journal_id;
 CREATE INDEX ix_fact_pub_uni ON dw.fact_publication(university_key);
 CREATE INDEX ix_fact_pub_jrn ON dw.fact_publication(journal_key);
 
+-- 1 Bridge Table: M:N publications <-> faculty
 CREATE TABLE dw.bridge_paper_author (
     publication_key  BIGINT   NOT NULL REFERENCES dw.fact_publication(publication_key),
     faculty_key      INT      NOT NULL REFERENCES dw.dim_faculty(faculty_key),
@@ -499,7 +506,7 @@ JOIN dw.fact_publication fp ON fp.paper_id = pa.paper_id
 JOIN dw.dim_faculty f       ON f.faculty_id = pa.faculty_id;
 
 -- -----------------------------------------------------------------------------
--- Team 09: fact_facility_snapshot & fact_hostel_occupancy
+-- 9. Team 09: fact_facility_snapshot (hostel detail exposed as v_hostel_occupancy)
 -- -----------------------------------------------------------------------------
 CREATE TABLE dw.fact_facility_snapshot (
     snapshot_key       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -529,32 +536,8 @@ FROM clean.facilities f
 JOIN dw.dim_university u     ON u.uni_code = f.uni_code
 JOIN dw.dim_facility_type ft ON ft.facility_type_id = f.facility_type_id;
 
-CREATE TABLE dw.fact_hostel_occupancy (
-    hostel_occ_key   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    university_key   INT          NOT NULL REFERENCES dw.dim_university(university_key),
-    snapshot_year    SMALLINT     NOT NULL,
-    hostel_name      VARCHAR(120) NOT NULL,
-    rooms            INT          NOT NULL CHECK (rooms >= 0),
-    capacity         INT          NOT NULL CHECK (capacity >= 0),
-    students_living  INT          NOT NULL CHECK (students_living >= 0),
-    CONSTRAINT uq_hostel_occ UNIQUE (university_key, snapshot_year, hostel_name)
-);
-
-INSERT INTO dw.fact_hostel_occupancy (
-    university_key, snapshot_year, hostel_name, rooms, capacity, students_living
-)
-SELECT
-    u.university_key,
-    h.year,
-    h.hostel_name,
-    h.rooms,
-    h.capacity,
-    h.students_living
-FROM clean.hostel_occupancy h
-JOIN dw.dim_university u ON u.uni_code = h.uni_code;
-
 -- -----------------------------------------------------------------------------
--- Team 10: fact_alumni_placement (Grain: 1 row per graduate survey response)
+-- 10. Team 10: fact_alumni_placement (Grain: 1 row per graduate survey response)
 -- -----------------------------------------------------------------------------
 CREATE TABLE dw.fact_alumni_placement (
     placement_key      BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -627,18 +610,18 @@ SELECT
     ft.fee_type_name,
     ft.fee_category,
     f.semester_code,
-    COUNT(*)                                                          AS total_challans,
-    COUNT(*) FILTER (WHERE f.is_paid)                                 AS paid_challans,
-    SUM(f.amount_due_pkr)                                             AS total_billed_pkr,
-    SUM(f.amount_paid_pkr)                                            AS total_collected_pkr,
-    SUM(f.outstanding_pkr)                                            AS total_outstanding_pkr,
+    COUNT(*)                                                                  AS total_challans,
+    COUNT(*) FILTER (WHERE f.is_paid)                                         AS paid_challans,
+    SUM(f.amount_due_pkr)                                                     AS total_billed_pkr,
+    SUM(f.amount_paid_pkr)                                                    AS total_collected_pkr,
+    SUM(f.outstanding_pkr)                                                    AS total_outstanding_pkr,
     ROUND(100.0 * SUM(f.amount_paid_pkr) / NULLIF(SUM(f.amount_due_pkr), 0), 2) AS collection_rate_pct
 FROM dw.fact_fee_payment f
 JOIN dw.dim_university u ON u.university_key = f.university_key
 JOIN dw.dim_fee_type ft  ON ft.fee_type_key = f.fee_type_key
 GROUP BY u.uni_code, u.university_name, ft.fee_type_name, ft.fee_category, f.semester_code;
 
--- Team 09 facility ratios view (requested deliverable)
+-- Team 09 facility ratios view (official spec deliverable)
 CREATE VIEW dw.v_facility_ratios AS
 SELECT
     u.uni_code,
@@ -656,6 +639,20 @@ SELECT
 FROM dw.fact_facility_snapshot f
 JOIN dw.dim_university u     ON u.university_key = f.university_key
 JOIN dw.dim_facility_type ft ON ft.facility_type_key = f.facility_type_key;
+
+-- Team 09 hostel occupancy view (keeps 23 base tables exact while preserving hostel data)
+CREATE VIEW dw.v_hostel_occupancy AS
+SELECT
+    u.uni_code,
+    u.university_name,
+    h.year AS snapshot_year,
+    h.hostel_name,
+    h.rooms,
+    h.capacity,
+    h.students_living,
+    ROUND(100.0 * h.students_living / NULLIF(h.capacity, 0), 2) AS occupancy_pct
+FROM clean.hostel_occupancy h
+JOIN dw.dim_university u ON u.uni_code = h.uni_code;
 
 -- Team 10 alumni employment summary view
 CREATE VIEW dw.v_alumni_employment_summary AS
@@ -691,8 +688,7 @@ SELECT
     (SELECT ROUND(100.0 * SUM(fp.amount_paid_pkr) / NULLIF(SUM(fp.amount_due_pkr), 0), 2) FROM dw.fact_fee_payment fp WHERE fp.university_key = u.university_key) AS fee_collection_rate_pct,
     (SELECT COALESCE(SUM(sa.amount_awarded_pkr), 0)
        FROM dw.fact_scholarship_award sa
-       JOIN dw.dim_award_status st ON st.status_key = sa.status_key
-      WHERE sa.university_key = u.university_key AND st.status_name = 'Approved') AS approved_scholarships_pkr,
+      WHERE sa.university_key = u.university_key AND sa.award_status = 'Approved') AS approved_scholarships_pkr,
     (SELECT ROUND(100.0 * COUNT(*) FILTER (WHERE ap.is_employed) / NULLIF(COUNT(*), 0), 2)
        FROM dw.fact_alumni_placement ap WHERE ap.university_key = u.university_key) AS alumni_employment_rate_pct
 FROM dw.dim_university u
