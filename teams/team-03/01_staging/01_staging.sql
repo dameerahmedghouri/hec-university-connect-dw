@@ -1,32 +1,33 @@
--- 01_STAGING.SQL
--- Raw landing tables. Load the source CSV/data into these tables first.
-CREATE SCHEMA IF NOT EXISTS hec_staging;
+-- Team 03: Faculty Directory — Canonical PostgreSQL Staging DDL
+-- Source CSVs: data/universities/{KU,MUET,NED,NUST,QAU}/
+CREATE SCHEMA IF NOT EXISTS staging;
 
-CREATE TABLE IF NOT EXISTS hec_staging.stg_faculty (
-    faculty_id       TEXT,
-    name             TEXT,
-    gender           TEXT,
-    highest_degree   TEXT,
-    designation      TEXT,
-    department       TEXT,
-    joining_date     TEXT,
-    current_salary   TEXT
+-- Team 03: Faculty Directory
+-- Managed by core/integration/01_create_schemas_and_staging.sql: staging.stg_faculty CASCADE;
+CREATE TABLE IF NOT EXISTS staging.stg_faculty (
+    uni_code        TEXT NOT NULL,
+    source_file     TEXT NOT NULL,
+    faculty_id      TEXT,
+    name            TEXT,
+    gender          TEXT,
+    highest_degree  TEXT,
+    designation     TEXT,
+    department      TEXT,
+    joining_date    TEXT,
+    current_salary  TEXT,
+    loaded_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS hec_staging.stg_faculty_year (
-    faculty_year_id  VARCHAR(20),
-    faculty_id       VARCHAR(20),
-    year             INTEGER,
-    salary_pkr       NUMERIC(12,2),
-    courses_taught   INTEGER,
-    year_experience  INTEGER,
-    uni_code         VARCHAR(10),
-    date_key         INTEGER
+-- Managed by core/integration/01_create_schemas_and_staging.sql: staging.stg_faculty_yearly CASCADE;
+CREATE TABLE IF NOT EXISTS staging.stg_faculty_yearly (
+    uni_code          TEXT NOT NULL,
+    source_file       TEXT NOT NULL,
+    faculty_year_id   TEXT,
+    faculty_id        TEXT,
+    year              TEXT,
+    salary_pkr        TEXT,
+    courses_taught    TEXT,
+    years_experience  TEXT,
+    loaded_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Check the number of rows loaded into each staging table.
-SELECT 'stg_faculty' AS table_name, COUNT(*) AS total_rows
-FROM hec_staging.stg_faculty
-UNION ALL
-SELECT 'faculty_year', COUNT(*)
-FROM hec_staging.faculty_year;
