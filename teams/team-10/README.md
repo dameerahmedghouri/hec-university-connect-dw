@@ -1,30 +1,34 @@
-# Team 10 | Alumni & Employment
+# Team 10 — Alumni & Employment
 
-[Beginner guide](docs/beginner_guide_team10.md) · [Data dictionary and validation](docs/validation.md)
+Standardized for the **HEC University Connect** 3-layer Medallion Data Warehouse (`staging` → `clean` → `dw`) on **Neon PostgreSQL 18**.
 
-The source is the Team 10 staging folder at commit 742f2145f220c0a3827ecfe201b710cb4421def3. All 15 CSV files remain unchanged. Data covers the 2021–2024 graduation cohorts at KU, MUET, NED, NUST and QAU.
+## Source Data (Single Source of Truth)
+- `data/universities/<UNI>/employers.csv`
+- `data/universities/<UNI>/graduates.csv`
+- `data/universities/<UNI>/employment_survey.csv`
 
-## Open the dashboard
+## Owned Warehouse Objects
+- `dw.dim_employer (11 employers incl. E000)`
+- `dw.fact_alumni_placement (1,200 rows)`
+- `dw.v_alumni_employment_summary (view)`
 
-Open dashboard/index.html in Chrome or Edge with the entire folder intact. No server or installation is required. Overview and Employers use the last saved report. ETL demo replays one example. Validation lists checks from the last successful local build.
+## Shared Dimensions Protected (Owned by Core)
+- `dim_student`
+- `dim_university`
+- `dim_date (read-only)`
 
-## Rebuild
+## Canonical PostgreSQL Files
+- [01_staging/01_staging.sql](01_staging/01_staging.sql) — Raw `TEXT` staging DDL (`IF NOT EXISTS`)
+- [02_clean/02_clean.sql](02_clean/02_clean.sql) — Cleaning, normalization, deduplication, DQ flags
+- [03_model/03_dw.sql](03_model/03_dw.sql) — Team dimensions, facts, bridge, and views
+- [04_tests/04_tests.sql](04_tests/04_tests.sql) — Row count, grain, range, and orphan FK tests
 
-From the repository or extracted archive root with Python 3.10+ and no external packages, run
+## Integration Notes
+- Merged alumni DW, dashboard, tests, and guide from origin/team-10; stripped PKR & commas from start_salary; normalized Job/employed->Employed and Not Employed/Unemployed->Unemployed.
+- Original team submission notes preserved in [docs/ORIGINAL_SUBMISSION_README.md](docs/ORIGINAL_SUBMISSION_README.md).
 
-```powershell
-python teams/team-10/run.py
-python teams/team-10/04_tests/test_alumni.py
+## Run Full Warehouse Pipeline
+```bash
+cp .env.example .env   # set DATABASE_URL
+.venv/bin/python core/integration/run_pipeline.py
 ```
-
-The runner reads 01_staging, executes the SQL through a small SQLite compatibility layer, checks the results and rewrites dashboard/report.js only after success. Refresh the browser. If a check fails, the old report remains. Review the exception and source before presenting. Counts, year options, the example ID and test baselines are specific to this dataset.
-
-## Optional BigQuery handoff
-
-Generate a new script with embedded source values using the following command. Use a fresh output filename.
-
-```powershell
-python teams/team-10/run.py --bigquery Team10.sql
-```
-
-In an approved GoogleSQL project supporting INSERT, run the full script. It creates datasets if permitted and replaces named objects in t10_stg and t10_dev. The raw DDL by itself loads no rows. Review all assertions before using dashboard/05_kpis.sql. Do not commit the generated full script. Native BigQuery execution is pending. The included HTML dashboard reads the local snapshot. If the core team requires Power BI or Looker Studio, connect those reports to the two SQL views and reconcile their metrics against docs/validation.md.
