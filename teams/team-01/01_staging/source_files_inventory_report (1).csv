@@ -1,0 +1,11 @@
+University,File Name,Row Count,Column Count,Sample Columns
+MUET,applicants.csv,525,10,"applicant_id, name, gender, dob, home_city"
+MUET,admission_status.csv,525,3,"applicant_id, status, merit_no"
+KU,applicants.csv,525,10,"applicant_id, name, gender, dob, home_city"
+KU,admission_status.csv,525,3,"applicant_id, status, merit_no"
+QAU,applicants.csv,525,10,"applicant_id, name, gender, dob, home_city"
+QAU,admission_status.csv,525,3,"applicant_id, status, merit_no"
+NUST,applicants.csv,525,10,"applicant_id, name, gender, dob, home_city"
+NUST,admission_status.csv,525,3,"applicant_id, status, merit_no"
+NED,applicants.csv,525,10,"applicant_id, name, gender, dob, home_city"
+NED,admission_status.csv,525,3,"applicant_id, status, merit_no"

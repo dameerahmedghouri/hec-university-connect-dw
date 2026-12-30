@@ -1,0 +1,51 @@
+4. Cleaning Results
+
+- Created "clean_applicants" using "SELECT DISTINCT".
+- Created "clean_admission_status" using "SELECT DISTINCT".
+- Applicants table: reduced from 2,625 to 2,600 rows.
+- Admission status table: reduced from 2,625 to 2,600 rows.
+- 25 duplicate rows removed from each table.
+- Verified that each cleaned table contains 2,600 unique applicant IDs.
+- Original staging tables were preserved.
+
+5. Validation Status
+
+Both cleaned tables passed the row-count and unique-applicant-ID checks. Further checks for missing values, inconsistent formats, and valid relationships between tables are still required.
+
+Member 2 – Data Cleaning Report
+
+1. Duplicate Removal
+
+- Original staging tables contained 2,625 rows each.
+- Duplicate records were identified and removed using DISTINCT.
+- Cleaned applicant and admission status tables contain 2,600 rows each.
+
+2. Gender Standardization
+
+- Standardized gender values to Female and Male.
+- Female: 1,046
+- Male: 1,554
+
+3. City Standardization
+
+- Standardized city names and abbreviations.
+- Total standardized cities: 10.
+- Total applicant records: 2,600.
+
+4. Date of Birth Standardization
+
+- Converted DOB values into YYYY-MM-DD format.
+- Created the table clean_applicants_v4.
+- Total rows: 2,600.
+- Missing DOB values: 0.
+- Invalid DOB values according to SQLite date validation: 0.
+
+5. Final Verification
+
+- Total rows: 2,600.
+- Unique applicant IDs: 2,600.
+- Missing applicant IDs: 0.
+
+Conclusion
+
+Data cleaning and validation were completed for the applicant dataset. Duplicate removal, gender and city standardization, and DOB formatting were performed and verified.
