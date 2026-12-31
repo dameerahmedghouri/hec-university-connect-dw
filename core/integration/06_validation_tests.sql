@@ -203,16 +203,11 @@ WITH tests AS (
            CASE WHEN (SELECT sum(amount_awarded_pkr) FROM clean.scholarship_awards)
                    = (SELECT sum(amount_awarded_pkr) FROM dw.fact_scholarship_award) THEN 0 ELSE 1 END
 
-    -- 7. Analytical view smoke checks
+    -- 7. Power BI source contract: no presentation views in dw
     UNION ALL
-    SELECT 'V01', 'All 6 analytical views return expected rows',
-           CASE WHEN (SELECT count(*) FROM dw.v_university_executive_summary) = 5
-                 AND (SELECT count(*) FROM dw.v_program_dashboard) = 150
-                 AND (SELECT count(*) FROM dw.v_facility_ratios) = 160
-                 AND (SELECT count(*) FROM dw.v_hostel_occupancy) = 60
-                 AND (SELECT count(*) FROM dw.v_fee_collection_summary) > 0
-                 AND (SELECT count(*) FROM dw.v_alumni_employment_summary) > 0
-                THEN 0 ELSE 1 END
+    SELECT 'P01', 'No presentation views in dw',
+           (SELECT count(*) FROM information_schema.views
+            WHERE table_schema = 'dw' AND left(table_name, 2) = 'v_')
 )
 SELECT
     test_id,
