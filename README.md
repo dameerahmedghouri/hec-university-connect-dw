@@ -3,6 +3,8 @@
 
 A collaborative academic Data Warehouse project integrating operational data from **5 public universities** (MUET, KU, QAU, NUST, NED) into a centralized analytical warehouse.
 
+> **Deprecated branch:** `team-10-alumni-employment` is an incomplete historical submission. Use canonical `team-10` / `main` for current Neon PostgreSQL and Power BI instructions. The shared `dw` reporting-view cleanup is provided in `core/integration/00_remove_dw_reporting_views.sql`; this legacy branch does not contain the active shared pipeline.
+
 ---
 
 ## Repository Structure
