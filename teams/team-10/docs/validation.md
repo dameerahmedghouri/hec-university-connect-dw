@@ -1,5 +1,14 @@
 # Model and QA notes
 
+> Historical Team 10 sample and local QA report. SQLite/GoogleSQL adaptation
+> results below are not Neon execution evidence. Team 10 integration is managed
+> by Core Team member **[Name / GitHub Handle]** on canonical branch
+> `origin/team-10`; the extra alumni-employment branch is deprecated. See the
+> [master integration flow](../../../INTEGRATION_FLOW.md).
+
+> The cohort, university, and row figures below are historical sample-run
+> results only. They are not hardcoded runtime or test expectations.
+
 ## Data profile
 
 Each university contributes 491 raw rows. The five employer files match exactly. The 55 catalog rows resolve to 10 hiring companies plus E000. Of 1,200 surveys, 340 say Job, 317 Employed, 310 employed, 117 Not Employed and 116 Unemployed. There are 486 PKR-formatted salaries. Of 967 job dates, 321 are ISO, 322 day/month/year and 324 day-month abbreviation-year. The remaining 233 use 1900-01-01.

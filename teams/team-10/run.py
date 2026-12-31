@@ -9,7 +9,12 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-CAMPUS = ['KU', 'MUET', 'NED', 'NUST', 'QAU']
+REPO = ROOT.parents[1]
+SOURCE_ROOTS = [
+    REPO / 'data' / 'universities',
+    *(REPO / 'teams').glob('team-*/data/raw'),
+    *(REPO / 'teams').glob('team_*/data/raw'),
+]
 SCHEMA = {
     'employers': 'employer_id employer_name industry city employer_size',
     'graduates': 'student_id graduation_year final_cgpa',
@@ -21,24 +26,42 @@ def read():
     data = {}
     for table, header in SCHEMA.items():
         data[table] = []
-        for code in CAMPUS:
-            path = ROOT / '01_staging' / code / (table+'.csv')
+        found_files = []
+        for root in SOURCE_ROOTS:
+            if not root.is_dir():
+                continue
+            for source_dir in sorted(path for path in root.iterdir() if path.is_dir()):
+                path = source_dir / (table+'.csv')
+                if path.is_file():
+                    found_files.append((source_dir.name.strip().upper(), path))
+        for code, path in found_files:
             with path.open(encoding='utf-8-sig', newline='') as stream:
                 rows = csv.reader(stream, strict=True)
                 if next(rows) != header.split():
                     raise ValueError(f'Bad header in {path}')
                 records = list(rows)
-            if len(records) != (11 if table=='employers' else 240):
-                raise ValueError(f'Review record count in {path}')
             for row in records:
                 if len(row) != len(header.split()):
                     raise ValueError(f'Bad column count in {path}')
                 data[table].append([code]+row)
+        if not found_files:
+            raise FileNotFoundError(f'No {table}.csv files found under configured source roots')
     return data
 
 
 def scripts():
-    return [p.read_text(encoding='utf-8') for p in sorted(ROOT.glob('0*/*.sql'))]
+    rehearsal_scripts = {
+        '01_stg_alumni.sql',
+        '02_clean_alumni.sql',
+        '03_dim_employer.sql',
+        '03_fact_alumni_placement.sql',
+        '04_test_alumni.sql',
+    }
+    return [
+        path.read_text(encoding='utf-8')
+        for path in sorted(ROOT.glob('0*/*.sql'))
+        if path.name in rehearsal_scripts
+    ]
 
 
 def google_sql(data):
@@ -77,6 +100,7 @@ def adapt(sql):
     sql = re.sub(r'--[^\n]*', '', sql)
     sql = re.sub(r'CREATE SCHEMA[^;]+;', '', sql)
     sql = sql.replace('CREATE OR REPLACE', 'CREATE').replace(' STRING',' TEXT')
+    sql = sql.replace(' CASCADE', '')
     sql = sql.replace('t10_dev.', 'dev_').replace('t10_stg.', 'stg_')
     sql = sql.replace('SAFE.PARSE_DATE', 'parse_date')
     return re.sub(r'SAFE_CAST\((.*?) AS (INT64|NUMERIC)\)', r"parse_number(\1,'\2')", sql)
@@ -109,14 +133,17 @@ def build(data):
 
 
 def refresh(db,checks):
-    def rows(sql):
-        return [dict(row) for row in db.execute(sql)]
+    def rows(sql, params=()):
+        return [dict(row) for row in db.execute(sql, params)]
+    sample_id = db.execute(
+        'SELECT placement_id FROM dev_fact_alumni_placement ORDER BY placement_id LIMIT 1'
+    ).fetchone()[0]
     report = dict(checks=checks, sql=scripts(),
                   outcomes=rows('SELECT * FROM dev_v_alumni_outcomes ORDER BY graduation_year,uni_code'),
                   hires=rows('SELECT * FROM dev_v_employer_hires ORDER BY employer_id'),
                   profile=rows('SELECT status, COUNT(*) AS n FROM stg_employment_survey GROUP BY status'),
-                  sample=rows("SELECT * FROM stg_employment_survey WHERE placement_id='PL-KU-0001'")[0],
-                  fact=rows("SELECT * FROM dev_fact_alumni_placement WHERE placement_id='PL-KU-0001'")[0])
+                  sample=rows('SELECT * FROM stg_employment_survey WHERE placement_id=?', (sample_id,))[0],
+                  fact=rows('SELECT * FROM dev_fact_alumni_placement WHERE placement_id=?', (sample_id,))[0])
     (ROOT/'dashboard'/'report.js').write_text('const report = '+json.dumps(report)+';\n',encoding='utf-8')
 
 
