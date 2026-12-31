@@ -9,8 +9,10 @@ The canonical architecture, before/after integration history, team ownership,
 branch policy, release blockers, setup, Power BI connection guidance, and SQL
 verification queries are in [INTEGRATION_FLOW.md](INTEGRATION_FLOW.md). The
 production candidate is a shared Neon PostgreSQL ROLAP pipeline:
-`staging` → `clean` → `dw`. Its current model contains 23 base tables and six
-documented analytical views; row counts vary with ingested batches.
+`staging` → `clean` → `dw`. Its target model contains 23 base tables and no
+presentation views; the one-time Neon view cleanup is pending execution.
+The primary Power BI model uses those `dw` base tables; see the
+[Power BI base-tables-first guide](POWERBI_COMPLETE_KPIS_VERIFIED.md).
 
 Team 09 (Campus & Hostels) and Team 10 (Alumni & Jobs) are managed and
 integrated by the new Core Team member **[Name / GitHub Handle]**. The
@@ -112,7 +114,7 @@ PostgreSQL SQL → `clean` (normalize, type, deduplicate, audit rejects)
 PostgreSQL SQL → `dw` (shared dimensions, domain facts, bridge, views)
          │
          ▼
-Power BI / SQL reporting from warehouse objects
+Power BI primary model from `dw` base tables / optional SQL quick-check views
 ```
 
 The central production run order is documented in

@@ -44,8 +44,8 @@ Each team owns one specific business process domain. To begin work, team members
 | **Team 06** | Tuition Fees | `fee_types.csv`, `fee_challans.csv`, `bank_payments.csv` | `dim_fee_type`<br>`fact_fee_payment` |
 | **Team 07** | Scholarships | `scholarship_programs.csv`, `scholarship_awards.csv` | `dim_scholarship`<br>`fact_scholarship_award` |
 | **Team 08** | Research & Publications | `journals.csv`, `publications.csv`, `paper_authors.csv` | `dim_journal`<br>`fact_publication`<br>`bridge_paper_author` |
-| **Team 09** | Campus & Hostels | `facility_types.csv`, `facilities.csv`, `hostel_occupancy.csv` | `dim_facility_type`<br>`fact_facility_snapshot`<br>`v_facility_ratios`, `v_hostel_occupancy` |
-| **Team 10** | Alumni & Jobs | `employers.csv`, `graduates.csv`, `employment_survey.csv` | `dim_employer`<br>`fact_alumni_placement`<br>`v_alumni_employment_summary` |
+| **Team 09** | Campus & Hostels | `facility_types.csv`, `facilities.csv`, `hostel_occupancy.csv` | `dim_facility_type`<br>`fact_facility_snapshot` |
+| **Team 10** | Alumni & Jobs | `employers.csv`, `graduates.csv`, `employment_survey.csv` | `dim_employer`<br>`fact_alumni_placement` |
 
 ---
 

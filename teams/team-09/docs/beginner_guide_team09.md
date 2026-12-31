@@ -17,7 +17,7 @@ Hum in 3 source files par kaam karte hain (har university se):
 Humari final outputs:
 - `dim_facility_type`
 - `fact_facility_snapshot`
-- `v_facility_ratios`
+- `fact_facility_snapshot`
 
 ---
 
@@ -30,7 +30,7 @@ Data Warehouse ka matlab hai:
 Team 09 ke case mein:
 - **Dimension table (`dim_facility_type`)**: facility type ki details (jaise Lab, Library, Hostel type)
 - **Fact table (`fact_facility_snapshot`)**: numbers/measures (capacity, occupied, year, etc.)
-- **View (`v_facility_ratios`)**: utilization ratio nikalna (occupied vs capacity)
+- **Power BI measure**: base fact se utilization nikalna (occupied vs capacity)
 
 ---
 
@@ -72,7 +72,7 @@ Aapka role coordination + quality control ka hai.
 ## Zahid (Modeling)
 1. `03_model/` mein `dim_facility_type` banao.
 2. `fact_facility_snapshot` banao with proper keys/measures.
-3. `v_facility_ratios` view create karo.
+3. `fact_facility_snapshot` ke base columns se Power BI utilization measure banao.
 4. Fact table grain clearly define karo.
 5. Model scripts Sajjad ko testing ke liye handover karo.
 
@@ -82,7 +82,7 @@ Aapka role coordination + quality control ka hai.
    - FK integrity
    - capacity/occupancy range checks
 2. Row counts reconcile karo (clean layer vs fact).
-3. `v_facility_ratios` logic validate karo.
+3. Base fact ke occupied/capacity totals aur Power BI utilization measure validate karo.
 4. Dashboard KPIs ke liye ready query outputs do.
 
 ---

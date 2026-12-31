@@ -18,7 +18,7 @@ warehouse rows to whatever source batches are discovered.
 - dim_facility_type has one row per facility_type_id. facility_type_name describes the facility, facility_group groups similar types and unit_name labels units_available.
 - fact_facility_snapshot has one snapshot_id per uni_code, year and facility_type_id. The type ID references the dimension. units_available counts physical units, capacity measures available places and occupied counts places in use.
 - fact_hostel_occupancy has one row per uni_code, year and hostel_name. rooms counts rooms, capacity counts beds and students_living counts residents. Both facts use January 1 as a reporting key (YYYY0101), since no exact observation date is supplied. uni_code and date_key are integration fields for the core team. Keys are checked in SQL. Shared dimensions are outside this package.
-- v_facility_ratios adds unused_capacity and occupied divided by capacity. v_hostel_ratios sums beds, rooms and residents by campus and year, then calculates vacant_beds and occupancy_ratio. Zero capacity yields NULL.
+- Historical view logic is not part of the active Neon model. Calculate facility utilization from `dw.fact_facility_snapshot` as total occupied divided by total capacity; use `NULL` for zero capacity. Hostel detail remains in `clean.hostel_occupancy` and has no `dw` base fact.
 
 ## Local QA
 

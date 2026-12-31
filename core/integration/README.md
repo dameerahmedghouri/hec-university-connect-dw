@@ -17,24 +17,24 @@ dimension drops are not part of the production run order.
 | :--- | :--- | :--- |
 | `staging` | Raw ELT landing zone | Domain `stg_*` tables, all source columns as `TEXT` + `uni_code`, `source_file`, `loaded_at`; file-hash manifest |
 | `clean` | Standardized & deduplicated layer | 24 typed tables, 8 reusable normalization functions, `etl_rejected_records`, `etl_audit_log` |
-| `dw` | Star/ROLAP warehouse layer | **12 dimensions + 10 fact tables + 1 bridge = 23 base tables** + 6 analytical views |
+| `dw` | Star/ROLAP warehouse layer | **12 dimensions + 10 fact tables + 1 bridge = 23 base tables**; no presentation views |
 
 ### Exact `dw` Table Inventory (23 Base Tables)
 
-| Owner | Dimensions (12) | Facts (10) | Bridge (1) / Views |
+| Owner | Dimensions (12) | Facts (10) | Bridge (1) |
 | :--- | :--- | :--- | :--- |
 | Core | `dim_university`, `dim_date` | — | — |
 | Team 01 | `dim_student` | `fact_admission` | — |
-| Team 02 | `dim_program` | `fact_program_offering` | `v_program_dashboard` |
+| Team 02 | `dim_program` | `fact_program_offering` | — |
 | Team 03 | `dim_faculty` | `fact_faculty_year` | — |
 | Team 04 | `dim_course` | `fact_enrollment` | — |
 | Team 05 | `dim_grade` | `fact_exam_result` | — |
-| Team 06 | `dim_fee_type` | `fact_fee_payment` | `v_fee_collection_summary` |
+| Team 06 | `dim_fee_type` | `fact_fee_payment` | — |
 | Team 07 | `dim_scholarship` | `fact_scholarship_award` | — |
 | Team 08 | `dim_journal` | `fact_publication` | `bridge_paper_author` |
-| Team 09 | `dim_facility_type` | `fact_facility_snapshot` | `v_facility_ratios`, `v_hostel_occupancy` |
-| Team 10 | `dim_employer` | `fact_alumni_placement` | `v_alumni_employment_summary` |
-| Cross-domain | — | — | `v_university_executive_summary` |
+| Team 09 | `dim_facility_type` | `fact_facility_snapshot` | — |
+| Team 10 | `dim_employer` | `fact_alumni_placement` | — |
+| Cross-domain | — | — | — |
 
 Team 09 and Team 10 integration owner: **[Name / GitHub Handle]** (new Core
 Team member). Canonical refs: `origin/team-09` and `origin/team-10`;
@@ -43,11 +43,23 @@ Team member). Canonical refs: `origin/team-09` and `origin/team-10`;
 ## Files & Execution Order
 
 1. [01_create_schemas_and_staging.sql](01_create_schemas_and_staging.sql) — creates `staging`, `clean`, `dw` schemas and raw staging DDL.
-2. [02_load_staging.py](02_load_staging.py) — discovers university folders and batch-loads new/changed CSVs with PostgreSQL `COPY FROM STDIN`.
-3. [03_clean_layer.sql](03_clean_layer.sql) — cleans casing, gender, cities, degrees, banks, semesters, mixed dates (`YYYY-MM-DD`, `DD/MM/YYYY`, `DD-Mon-YYYY`), formatted numerics (`PKR`, `,`, `%`, `hrs`, `citations`), deduplicates, caps out-of-range values with DQ flags, and logs quarantined rows.
-4. [../dimensions/04_shared_dimensions.sql](../dimensions/04_shared_dimensions.sql) — upserts the conformed shared dimensions by natural key.
-5. [05_dw_model.sql](05_dw_model.sql) — loads domain dimensions, facts, and `bridge_paper_author`; creates indexes, constraints, and analytical views.
-6. [06_validation_tests.sql](06_validation_tests.sql) — automated checks for schema shape, source reconciliation, uniqueness, orphan FKs, format, ranges, and views. University coverage is compared dynamically with source codes.
+2. [00_remove_dw_reporting_views.sql](00_remove_dw_reporting_views.sql) — removes the six former `dw` reporting views with `RESTRICT`; safe to run directly in Neon without running the full ETL.
+3. [02_load_staging.py](02_load_staging.py) — discovers university folders and batch-loads new/changed CSVs with PostgreSQL `COPY FROM STDIN`.
+4. [03_clean_layer.sql](03_clean_layer.sql) — cleans casing, gender, cities, degrees, banks, semesters, mixed dates (`YYYY-MM-DD`, `DD/MM/YYYY`, `DD-Mon-YYYY`), formatted numerics (`PKR`, `,`, `%`, `hrs`, `citations`), deduplicates, caps out-of-range values with DQ flags, and logs quarantined rows.
+5. [../dimensions/04_shared_dimensions.sql](../dimensions/04_shared_dimensions.sql) — upserts the conformed shared dimensions by natural key.
+6. [05_dw_model.sql](05_dw_model.sql) — loads domain dimensions, facts, and `bridge_paper_author`; creates indexes and constraints.
+7. [06_validation_tests.sql](06_validation_tests.sql) — automated checks for schema shape, source reconciliation, uniqueness, orphan FKs, format, ranges, and absence of presentation views. University coverage is compared dynamically with source codes.
+
+## Power BI model source
+
+Build the primary Power BI model from the 23 `dw` base tables
+(`dim_*`, `fact_*`, and `bridge_paper_author`) only. The former six `dw.v_*`
+views are no longer created by the pipeline; direct Neon cleanup is pending.
+Hostel detail remains in `clean.hostel_occupancy`, with no dedicated `dw` base
+table. The
+[Power BI base-tables-first guide](../../POWERBI_COMPLETE_KPIS_VERIFIED.md)
+lists the exact import inventory, relationship rules, role-playing dates, and
+measure patterns.
 
 ## How to Run
 

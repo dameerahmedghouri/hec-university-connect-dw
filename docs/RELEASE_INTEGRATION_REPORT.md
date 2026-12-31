@@ -19,30 +19,35 @@ DDL is an open release blocker.
 
 ---
 
-## 1. Historical Neon Sample Inventory (Exact 23-Table Contract)
+## 1. Historical Neon Sample Inventory (Before Reporting-View Removal)
+
+The recorded counts below are a dated snapshot that included six reporting
+views. The latest direct Neon catalog check found those six views; removing
+them is pending network access. The target `dw` schema contains the 23 base
+tables only.
 
 | Schema | Base Tables | Views | Purpose |
 | :--- | ---: | ---: | :--- |
 | `staging` | 24 | 0 | Raw ELT landing zone (all columns `TEXT` + `uni_code`, `source_file`, `loaded_at`); **43,489 rows** loaded from 120 CSVs |
 | `clean` | 26 | 0 | 24 typed/standardized/deduplicated tables + `etl_audit_log` + `etl_rejected_records` |
-| `dw` | **23** | **6** | **12 dimensions + 10 fact tables + 1 bridge table** + 6 analytical views |
+| `dw` | **23** | **6 (historical)** | **12 dimensions + 10 fact tables + 1 bridge table** |
 
-### Exact `dw` Base Tables (23 Tables)
+### `dw` Base Tables (23 Tables)
 
-| Owner | Dimensions (12) | Fact Tables (10) | Bridge (1) / Views (6) |
+| Owner | Dimensions (12) | Fact Tables (10) | Bridge (1) |
 | :--- | :--- | :--- | :--- |
 | **Core** | `dim_university` (5), `dim_date` (9,132) | — | — |
 | **Team 01** | `dim_student` (2,000) | `fact_admission` (2,600) | — |
-| **Team 02** | `dim_program` (8) | `fact_program_offering` (150) | `v_program_dashboard` (150) |
+| **Team 02** | `dim_program` (8) | `fact_program_offering` (150) | — |
 | **Team 03** | `dim_faculty` (150) | `fact_faculty_year` (450) | — |
 | **Team 04** | `dim_course` (11) | `fact_enrollment` (10,000) | — |
 | **Team 05** | `dim_grade` (10) | `fact_exam_result` (9,444) | — |
-| **Team 06** | `dim_fee_type` (6) | `fact_fee_payment` (6,000) | `v_fee_collection_summary` |
+| **Team 06** | `dim_fee_type` (6) | `fact_fee_payment` (6,000) | — |
 | **Team 07** | `dim_scholarship` (8) | `fact_scholarship_award` (750) | — |
 | **Team 08** | `dim_journal` (10) | `fact_publication` (800) | `bridge_paper_author` (1,631) |
-| **Team 09** | `dim_facility_type` (8) | `fact_facility_snapshot` (160) | `v_facility_ratios` (160), `v_hostel_occupancy` (60) |
-| **Team 10** | `dim_employer` (11) | `fact_alumni_placement` (1,200) | `v_alumni_employment_summary` |
-| **HEC Scorecard** | — | — | `v_university_executive_summary` (5) |
+| **Team 09** | `dim_facility_type` (8) | `fact_facility_snapshot` (160) | — |
+| **Team 10** | `dim_employer` (11) | `fact_alumni_placement` (1,200) | — |
+| **HEC Scorecard** | — | — | — |
 
 ---
 
@@ -69,8 +74,7 @@ is deprecated. Team 09 and Team 10 integration is managed by Core Team member
 domain contribution history.
 
 The base-table contract remains 23 tables (12 dimensions, 10 facts, one
-bridge); the integrated warehouse documentation lists six analytical views,
-not one. All row totals in this report are snapshots from the source batch
+bridge). All row totals in this report are snapshots from the source batch
 used at the time and must not be used as ongoing row-count assertions.
 
 ---
@@ -93,7 +97,12 @@ used at the time and must not be used as ongoing row-count assertions.
 
 ---
 
-## 4. Executive Scorecard (`dw.v_university_executive_summary`)
+## 4. Historical Executive Scorecard Snapshot
+
+This is a historical sample previously produced by
+`dw.v_university_executive_summary`. The view definition is removed from the
+active code and the Neon cleanup is pending. Current executive KPIs should be
+built in Power BI from the base facts; this snapshot is not live data.
 
 | Uni | Applicants | Admitted | Students | Faculty | Publications | Fee Collection % | Exam Pass % | Alumni Employed % |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

@@ -13,7 +13,7 @@ Testing, validation, and dashboard support.
    - foreign key integrity checks
    - range checks for capacity/occupancy metrics
 2. Reconcile row counts and totals from clean layer to fact output.
-3. Validate `v_facility_ratios` logic with sample scenarios.
+3. Validate the Power BI utilization measure over `fact_facility_snapshot` with sample scenarios; the former SQL view is no longer created.
 4. Prepare KPI-ready query outputs for dashboard use.
 5. Coordinate final defect list with Muhammad Daniyal before sign-off.
 

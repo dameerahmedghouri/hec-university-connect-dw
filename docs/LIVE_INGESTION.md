@@ -28,10 +28,12 @@ integrated by the new Core Team member **[Name / GitHub Handle]**. Their
 canonical branches are `origin/team-09` and `origin/team-10`; the extra
 `origin/team-10-alumni-employment` branch is deprecated.
 
-The current integrated object inventory is 23 base tables and six analytical
-views. Team 09's ratio view is `dw.v_facility_ratios`. Row totals such as the
-approximate 33,000-row figure are batch-dependent snapshots, not schema
-constraints or recurring-run test expectations.
+The target integrated `dw` inventory is 23 base tables and no presentation
+views. The pipeline no longer creates the six former reporting views; direct
+Neon cleanup is pending network access. Power BI calculates KPIs from base
+tables. Row totals such as the approximate 33,000-row figure are
+batch-dependent snapshots, not schema constraints or recurring-run test
+expectations.
 
 ## Data lineage
 

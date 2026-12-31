@@ -40,7 +40,7 @@ counts below describe the historical sample files only.
 | Cleaning | `02_clean/02_clean_programs.sql` | `t02_dev.clean_programs` (40), `t02_dev.clean_university_programs` (150) |
 | Model | `03_model/03_dim_program.sql`, `03_fact_program_offering.sql` | `dim_program` (40), `fact_program_offering` (150) |
 | Tests | `04_tests/04_test_program_model.sql` | 7 queries, all return 0 |
-| Dashboard | `dashboard/v_program_dashboard.sql` | view with 150 rows |
+| Dashboard | Historical local view output | Not part of the current shared `dw` model; use `fact_program_offering` for Power BI |
 
 Cleaning applied: `TRIM`, upper case for codes, `hrs` removed, numeric columns cast to INT64.
 
@@ -86,7 +86,9 @@ Cleaning applied: `TRIM`, upper case for codes, `hrs` removed, numeric columns c
 
 ## 5. Dashboard
 
-Built in Looker Studio from the `v_program_dashboard` output (150 rows).
+Historical Looker Studio screenshots used the former `v_program_dashboard`
+output. The active Neon model no longer creates that view; use the base
+`fact_program_offering` table for Power BI measures.
 Totals: 12,080 seats, 11,038 enrolled, utilization 91.37%.
 Visuals: three scorecards, university wise column chart, year wise line chart, program wise utilization bar chart, filters for `uni_code` and `year`.
 

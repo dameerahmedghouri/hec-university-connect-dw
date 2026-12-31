@@ -12,10 +12,11 @@ CSV / institutional feed → staging → clean → dw → Power BI / SQL consume
 The current warehouse contract contains **23 base tables**: 12 dimensions
 (including the five conformed dimensions `dim_university`, `dim_date`,
 `dim_student`, `dim_program`, and `dim_faculty`), 10 facts, and the Team 08
-`bridge_paper_author` bridge. The integrated documentation currently lists six
-analytical views, including Team 09's `dw.v_facility_ratios` and the
-cross-domain `dw.v_university_executive_summary`. This is not a one-view
-warehouse. Actual row counts vary with ingested source batches; the approximate
+`bridge_paper_author` bridge. The active `dw` contract contains no
+presentation views; Power BI calculates reporting measures from these base
+tables. The six `dw.v_*` summary definitions have been removed from the
+pipeline; the one-time cleanup migration still must run against Neon. Actual
+row counts vary with ingested source batches; the approximate
 33,000-row figure is not a schema limit or a release assertion.
 
 The schema does not cap the number of universities. Capacity is governed by
@@ -40,7 +41,7 @@ changing DDL or adding a name to SQL.
 | Team 07 | PostgreSQL submission had build failures and destructive shared-dimension `DROP`/`CREATE` conflicts. | Shared dimensions belong to Core and must be persistent/upserted. Team 07's legacy script still contains shared-dimension drops and is not safe to run against the shared warehouse until corrected or isolated. |
 | Teams 09 and 10 | Legacy BigQuery SQL (`SAFE_CAST`, `SAFE.PARSE_DATE`, `CREATE OR REPLACE TABLE`) and SQLite-compatible rehearsal runners; Team 10 also had duplicate sample CSV copies. | The core PostgreSQL pipeline is canonical. Team 09/10 runners and legacy SQL are local/reference tooling, not proof of Neon execution. Use `origin/team-09` and `origin/team-10`; the extra Team 10 branch is deprecated. |
 | Teams 03, 04, 06, 08 | Initial submissions lacked complete, executable layer scripts. | The integrated repository supplies the shared PostgreSQL pipeline and each domain's canonical warehouse objects. |
-| Tooling | Multiple local engines and incompatible schema names made validation and integration unclear. | Python handles source discovery, extraction/loading, and ordered orchestration. The active loader uses `psycopg` and PostgreSQL `COPY FROM STDIN`; pandas, SQLAlchemy, or psycopg2 are not assumed unless added to the actual dependency contract. PostgreSQL SQL performs staging DDL, cleaning, modeling, tests, and views. Python is not a replacement for warehouse transformations. |
+| Tooling | Multiple local engines and incompatible schema names made validation and integration unclear. | Python handles source discovery, extraction/loading, and ordered orchestration. The active loader uses `psycopg` and PostgreSQL `COPY FROM STDIN`; pandas, SQLAlchemy, or psycopg2 are not assumed unless added to the actual dependency contract. PostgreSQL SQL performs staging DDL, cleaning, modeling, and tests; Power BI owns presentation measures. |
 
 This standardization gives the review team one operational database, one
 layer contract, a consistent lineage path, and repeatable validation. It does
@@ -51,17 +52,17 @@ where it still describes prior tools or results.
 
 | Team | Topic | Tables / view | Core Integration Owner | Canonical Branch | Legacy / Notes |
 |---|---|---|---|---|---|
-| Core | Shared architecture, ingestion, conformed dimensions, release gates | `dim_university`, `dim_date`, core pipeline and cross-domain views | Core Team C1/C4 roles; names maintained by repository governance | `main` | Do not seed university names or count limits. |
+| Core | Shared architecture, ingestion, conformed dimensions, release gates | `dim_university`, `dim_date`, core pipeline | Core Team C1/C4 roles; names maintained by repository governance | `main` | Do not seed university names or count limits. |
 | 01 | Students & Admissions | `dim_student` (shared), `fact_admission` | Core Team C1/C4 roles | `origin/team-01` | Historical SQLite notes are not current instructions. |
-| 02 | Academic Programs | `dim_program` (shared), `fact_program_offering`, `v_program_dashboard` | Core Team C1/C4 roles | `origin/team-02` | Legacy BigQuery/DuckDB examples are not canonical production SQL. |
+| 02 | Academic Programs | `dim_program` (shared), `fact_program_offering` | Core Team C1/C4 roles | `origin/team-02` | Build dashboard measures from the base fact in Power BI. |
 | 03 | Faculty Directory | `dim_faculty` (shared), `fact_faculty_year` | Core Team C1/C4 roles | `origin/team-03` | Core owns the conformed faculty dimension contract. |
 | 04 | Course Enrolment | `dim_course`, `fact_enrollment` | Core Team C1/C4 roles | `origin/team-04` | References shared dimensions by their contract. |
 | 05 | Exams & Grades | `dim_grade`, `fact_exam_result` | Core Team C1/C4 roles | `origin/team-05` | Historical row counts describe sample data only. |
-| 06 | Tuition Fees | `dim_fee_type`, `fact_fee_payment`, `v_fee_collection_summary` | Core Team C1/C4 roles | `origin/team-06` | Historical row counts describe sample data only. |
+| 06 | Tuition Fees | `dim_fee_type`, `fact_fee_payment` | Core Team C1/C4 roles | `origin/team-06` | Historical row counts describe sample data only. |
 | 07 | Scholarships | `dim_scholarship`, `fact_scholarship_award` | Core Team C1/C4 roles | `origin/team-07` | Legacy `03_model/03_model.sql` drops shared tables; do not run on the shared warehouse. |
 | 08 | Research & Publications | `dim_journal`, `fact_publication`, `bridge_paper_author` | Core Team C1/C4 roles | `origin/team-08` | Bridge grain and faculty references are validated in the core model. |
-| 09 | Campus & Hostels | `dim_facility_type`, `fact_facility_snapshot`, `v_facility_ratios`, `v_hostel_occupancy` | **[Name / GitHub Handle]** — new Core Team member responsible for Team 09 integration | `origin/team-09` | Runner is a local rehearsal harness; legacy SQL is not assumed to be PostgreSQL. |
-| 10 | Alumni & Jobs | `dim_employer`, `fact_alumni_placement`, `v_alumni_employment_summary` | **[Name / GitHub Handle]** — new Core Team member responsible for Team 10 integration | `origin/team-10` | `origin/team-10-alumni-employment` is deprecated and incomplete; do not use as canonical. |
+| 09 | Campus & Hostels | `dim_facility_type`, `fact_facility_snapshot` | **[Name / GitHub Handle]** — new Core Team member responsible for Team 09 integration | `origin/team-09` | Hostel detail remains in `clean`; use base-table measures in Power BI. |
+| 10 | Alumni & Jobs | `dim_employer`, `fact_alumni_placement` | **[Name / GitHub Handle]** — new Core Team member responsible for Team 10 integration | `origin/team-10` | `origin/team-10-alumni-employment` is deprecated and incomplete; do not use as canonical. |
 
 The new Core Team member's exact name/handle is intentionally a placeholder
 until supplied. The master assignment applies to Team 09 and Team 10; it does
@@ -98,7 +99,7 @@ deduplication, and reject/audit recording. Business-key ranking or uniqueness
 rules are applied at the clean boundary; invalid/conflicting rows should be
 auditable rather than silently discarded.
 
-### 3. Shared dimensions, facts, bridge, and views
+### 3. Shared dimensions, facts, and bridge
 
 The ordered core pipeline runs shared dimensions before dependent domain
 tables. `dim_university` is derived from observed staged `uni_code` values and
@@ -106,21 +107,25 @@ optional staged metadata; its natural key is upserted. `dim_date`,
 `dim_student`, `dim_program`, and `dim_faculty` are also loaded from source
 records under their documented key rules. Domain facts and
 `bridge_paper_author` then resolve foreign keys against those dimensions.
-Views aggregate actual warehouse facts and periods so new codes and years can
-appear without editing a university allowlist.
+Power BI calculates measures from the base facts so new university codes and
+periods appear without editing a university allowlist.
 
-**Idempotence and safety caveat:** the desired ongoing contract is persistent
-DDL plus natural-key/grain-key upserts and view refreshes. The committed
-`main` shared-dimension script currently violates that contract by dropping
-tables; this must be fixed and validated before the production pipeline is
-described as safe for recurring Neon runs.
+**Idempotence and safety caveat:** the ongoing contract is persistent DDL plus
+natural-key/grain-key upserts. The shared-dimension script removes former
+reporting views using non-cascading `DROP VIEW ... RESTRICT`; it does not drop
+warehouse tables.
 
 ### 4. Reporting
 
-Power BI and other consumers should query `dw` views or approved warehouse
-tables. Team 09's facility ratio view is named `dw.v_facility_ratios` (not
-`ratio_view` in the current repository). Do not use a local HTML snapshot or
-SQLite rehearsal output as a live Neon report.
+The primary Power BI model loads the 23 `dw` base tables directly: dimensions,
+facts, and `bridge_paper_author`. Build its relationships, slicers, and DAX on
+those tables. The six former `dw.v_*` reporting views are no longer created
+by the pipeline; `00_remove_dw_reporting_views.sql` removes existing objects.
+Direct Neon execution is pending network access. Hostel detail remains in
+`clean.hostel_occupancy`; no dedicated `dw` hostel fact table exists. See
+[POWERBI_COMPLETE_KPIS_VERIFIED.md](POWERBI_COMPLETE_KPIS_VERIFIED.md) for the
+import checklist, view treatment, date roles, and bridge guidance. Do not use a
+local HTML snapshot or SQLite rehearsal output as a live Neon report.
 
 ## Release blockers and remediation status
 
@@ -130,7 +135,7 @@ SQLite rehearsal output as a live Neon report.
 | Team 01 standalone `03_dim_student.sql` and Team 07 legacy `03_model/03_model.sql` contain shared-dimension drops. | **Open isolation/safety issue.** Team 07 drops `dim_student`, `dim_university`, and `dim_date`; Team 01 drops `dim_student`. | Remove those drops or explicitly exclude these legacy scripts from the shared production run order. Team scripts must not rebuild Core-owned dimensions. |
 | BigQuery and SQLite legacy team scripts/runners. | **Not uniformly converted.** Teams 02, 09, and 10 still have legacy BigQuery syntax; Team 09/10 runners adapt SQL locally for rehearsal. | Mark as reference-only unless converted to PostgreSQL and tested against Neon. The core SQL pipeline remains the production candidate. |
 | Team 10 branch naming. | `origin/team-10` is canonical; `origin/team-10-alumni-employment` is an outdated/incomplete extra branch. | Use `origin/team-10` for review. Deprecate the extra branch in repository governance. |
-| Claimed single view and fixed row totals. | Inconsistent with integrated inventory and dynamic ingestion. | Document 23 base tables and six listed analytical views. Treat all observed row counts as dated run snapshots; verify live totals from the database. |
+| Legacy `dw.v_*` presentation views. | View creation is removed from active SQL; the Neon cleanup migration is prepared but direct execution is pending network access. | Run `core/integration/00_remove_dw_reporting_views.sql` against Neon. Use the 23 base tables for Power BI. |
 
 The code change for the core shared-dimension path is included in the pending
 integration push, but no Neon-backed end-to-end run has been performed. Team 01
@@ -159,12 +164,16 @@ and Team 07 legacy drops remain outside the safe production run order.
 ## Power BI connection summary
 
 In Power BI Desktop, choose **Get Data → PostgreSQL database**. Use the Neon
-endpoint, port, database name, user, and password from the approved Neon
-connection details (or the non-secret parts of `DATABASE_URL`). Require SSL
-for the Neon connection. Select `dw` views/tables needed for the report,
-prefer `dw.v_university_executive_summary` and domain views where appropriate,
-and validate report measures against SQL. Configure Power BI Service refresh
-and any required gateway/network settings using the organization's approved
+endpoint, port, database name, user, and password from approved Neon connection
+details (or the non-secret parts of `DATABASE_URL`) and require SSL. Select
+schema `dw` and load its 23 base tables (`dim_*`, `fact_*`, and
+`bridge_paper_author`) for the primary model. The six former `dw.v_*` views
+are no longer created by the pipeline. Run
+`core/integration/00_remove_dw_reporting_views.sql` once in Neon to remove any
+existing objects; direct execution is pending network access. Follow the
+[base-tables-first Power BI guide](POWERBI_COMPLETE_KPIS_VERIFIED.md) for
+relationships, date roles, and measure patterns. Configure Power BI Service
+refresh and any required gateway/network settings through the approved
 deployment process. Do not embed database credentials in a PBIX shared with
 reviewers.
 
@@ -180,16 +189,12 @@ SELECT uni_code, university_name
 FROM dw.dim_university
 ORDER BY uni_code;
 
--- Base-table and view inventory in the warehouse schema
+-- Active object inventory in the warehouse schema
 SELECT table_type, count(*) AS object_count
 FROM information_schema.tables
 WHERE table_schema = 'dw'
 GROUP BY table_type
 ORDER BY table_type;
-
--- Team 09 reporting view (row count follows source coverage and periods)
-SELECT count(*) AS facility_ratio_rows
-FROM dw.v_facility_ratios;
 
 -- Confirm the shared university dimension has no duplicate natural keys
 SELECT uni_code, count(*) AS copies

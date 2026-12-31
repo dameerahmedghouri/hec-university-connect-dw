@@ -18,13 +18,15 @@ Team 09 is responsible for the **Campus & Hostels** domain in this data warehous
 ### Team 09 target outputs
 - `dim_facility_type`
 - `fact_facility_snapshot`
-- `v_facility_ratios` (view)
-- `v_hostel_occupancy` (view)
+
+The former `dw.v_facility_ratios` and `dw.v_hostel_occupancy` views are no
+longer created by the pipeline; their Neon cleanup is pending. Facility KPIs
+use the base fact table; hostel detail remains in `clean.hostel_occupancy`.
 
 ### Workflow coverage
 - `01_staging/`: ingest raw files for all discovered university sources
 - `02_clean/`: standardize and clean domain data
-- `03_model/`: build dimension, fact, and analytical view
+- `03_model/`: build dimension and fact tables
 - `04_tests/`: run quality and integrity checks
 - `dashboard/`: create analytics visuals and KPIs
 - `docs/`: maintain Team 09 documentation
