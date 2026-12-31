@@ -66,4 +66,3 @@ CREATE INDEX ix_fact_fee_stu ON dw.fact_fee_payment(student_key);
 CREATE INDEX ix_fact_fee_uni ON dw.fact_fee_payment(university_key);
 CREATE INDEX ix_fact_fee_ft  ON dw.fact_fee_payment(fee_type_key);
 
--- -----------------------------------------------------------------------------

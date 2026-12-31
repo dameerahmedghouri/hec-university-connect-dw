@@ -1,5 +1,12 @@
 # Team 09 - Campus & Hostels Task Distribution
 
+> This file records the original student work allocation. Current HEC
+> architecture and release instructions are in the
+> [integration runbook](../../../INTEGRATION_FLOW.md). Team 09 integration is
+> managed by Core Team member **[Name / GitHub Handle]**; the student
+> responsibilities below describe the original contribution and do not replace
+> that Core ownership.
+
 ## Team 09 Work Summary
 Team 09 is responsible for the **Campus & Hostels** domain in this data warehouse project.
 
@@ -11,15 +18,23 @@ Team 09 is responsible for the **Campus & Hostels** domain in this data warehous
 ### Team 09 target outputs
 - `dim_facility_type`
 - `fact_facility_snapshot`
-- `v_facility_ratios` (view)
+
+Power BI does not load or use `dw.v_facility_ratios` or
+`dw.v_hostel_occupancy`. Facility KPIs use `dw.fact_facility_snapshot`;
+hostel detail remains in `clean.hostel_occupancy` and has no `dw` base fact.
+Skipping the views does not affect the Power BI star schema. SQL view lifecycle
+is separate and requires its own approved cleanup change.
 
 ### Workflow coverage
-- `01_staging/`: ingest raw files for all 5 universities
+- `01_staging/`: ingest raw files for all discovered university sources
 - `02_clean/`: standardize and clean domain data
-- `03_model/`: build dimension, fact, and analytical view
+- `03_model/`: build dimension and fact tables
 - `04_tests/`: run quality and integrity checks
 - `dashboard/`: create analytics visuals and KPIs
 - `docs/`: maintain Team 09 documentation
+
+Team 09 BigQuery/SQLite SQL and local rehearsal files are historical/reference
+artifacts only; the Neon runtime uses the Core PostgreSQL pipeline.
 
 ## Team Structure
 - **Team Leader:** Muhammad Daniyal

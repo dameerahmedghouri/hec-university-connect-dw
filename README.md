@@ -1,7 +1,26 @@
 
 # HEC University Connect — Data Warehouse
 
-A collaborative academic Data Warehouse project integrating operational data from **5 public universities** (MUET, KU, QAU, NUST, NED) into a centralized analytical warehouse.
+A collaborative academic Data Warehouse project integrating operational data from dynamically discovered universities into a centralized analytical warehouse.
+
+## HEC Review Team: Start Here
+
+The canonical architecture, before/after integration history, team ownership,
+branch policy, release blockers, setup, Power BI connection guidance, and SQL
+verification queries are in [INTEGRATION_FLOW.md](INTEGRATION_FLOW.md). The
+production candidate is a shared Neon PostgreSQL ROLAP pipeline:
+`staging` → `clean` → `dw`. The primary Power BI model imports only the 23
+`dw` base tables. See the
+[Power BI KPI guide](docs/POWERBI_COMPLETE_KPIS_VERIFIED.pdf).
+
+Team 09 (Campus & Hostels) and Team 10 (Alumni & Jobs) are managed and
+integrated by the new Core Team member **[Name / GitHub Handle]**. The
+canonical branches are `origin/team-09` and `origin/team-10`; the extra
+`origin/team-10-alumni-employment` branch is deprecated.
+Standalone Team 02/09/10 BigQuery or SQLite submissions are archived
+reference-only material and are not called by the Neon PostgreSQL runtime.
+The exact Type 1/2/3 dimension mapping and effective-date rules are in
+[INTEGRATION_FLOW.md](INTEGRATION_FLOW.md).
 
 ---
 
@@ -11,20 +30,17 @@ A collaborative academic Data Warehouse project integrating operational data fro
 hec-university-connect-dw/
 │
 ├── data/                          # Raw operational database dumps from universities
-│   └── universities/
-│       ├── MUET/                  # Mehran University of Engineering and Technology
-│       ├── KU/                    # University of Karachi
-│       ├── QAU/                   # Quaid-i-Azam University
-│       ├── NUST/                  # National University of Sciences and Technology
-│       └── NED/                   # NED University of Engineering and Technology
+│   └── universities/<code>/       # One discovered source folder per university
 │
 ├── core/                          # Shared warehouse standards and reference materials
 │   ├── seed/                      # Data dictionary and naming conventions
 │   ├── dimensions/                # Conformed shared dimension layer (after integration)
 │   └── integration/               # Cross-team merge and integration scripts
 │
-├── docs/                          # Project documentation
-│   └── INSTRUCTIONS.md            # Team workflow guide and topic assignments
+├── docs/                          # Project-wide guides, reports, and review docs
+│   ├── POWERBI_COMPLETE_KPIS_VERIFIED.pdf
+│   ├── INSTRUCTIONS.md
+│   └── ...
 │
 ├── teams/                         # Individual team workspaces
 │   ├── team-01/                   # Students & Admissions
@@ -51,15 +67,11 @@ hec-university-connect-dw/
 
 ## Source Data — University Operational Dumps
 
-Each university folder under `data/universities/<UNI_CODE>/` contains **24 raw operational CSV tables** exported from that university's enterprise systems (ERP, LMS, Student Information System, etc.).
-
-| University | Code | Location | City |
-| :--- | :--- | :--- | :--- |
-| Mehran University of Engineering and Technology | `MUET` | `data/universities/MUET/` | Jamshoro, Sindh |
-| University of Karachi | `KU` | `data/universities/KU/` | Karachi, Sindh |
-| Quaid-i-Azam University | `QAU` | `data/universities/QAU/` | Islamabad |
-| National University of Sciences and Technology | `NUST` | `data/universities/NUST/` | Islamabad |
-| NED University of Engineering and Technology | `NED` | `data/universities/NED/` | Karachi, Sindh |
+Source folders under `data/universities/<university_code>/` and
+`teams/team-*/data/raw/<university_code>/` are discovered at load time. Each may
+contain domain CSV exports from an ERP, LMS, or Student Information System.
+Optional `university.csv` metadata provides the institution's official name,
+city, and province; the folder code remains the natural key.
 
 **Tables available in each university folder:**
 
@@ -95,25 +107,28 @@ Each university folder under `data/universities/<UNI_CODE>/` contains **24 raw o
 ## Team Workflow
 
 ```
-data/universities/<UNI>/       (Source)
+data/universities/<code>/ or teams/team-*/data/raw/<code>/
          │
          ▼
-teams/team-XX/01_staging/      Step 1: Ingest raw tables into staging schema
+Python source discovery and batch load → shared Neon `staging`
          │
          ▼
-teams/team-XX/02_clean/        Step 2: Write SQL to fix dirty data (dates, casing, types, duplicates)
+PostgreSQL SQL → `clean` (normalize, type, deduplicate, audit rejects)
          │
          ▼
-teams/team-XX/03_model/        Step 3: Build Dimension + Fact table DDL per Data Model Catalog
+PostgreSQL SQL → `dw` (shared dimensions, domain facts, bridge, views)
          │
          ▼
-teams/team-XX/04_tests/        Step 4: Validate integrity (primary keys, FK checks, range checks)
-         │
-         ▼
-teams/team-XX/dashboard/       Step 5: Build analytical dashboard in Looker Studio or Power BI
+Power BI primary model from `dw` base tables / optional SQL quick-check views
 ```
 
+The central production run order is documented in
+[core/integration/README.md](core/integration/README.md). Historical row counts
+and engine-specific team rehearsal examples are not live operational limits;
+consult the master flow before running legacy team scripts.
+
 > **Project Documentation & Guides:**
+> - [Master Integration Flow & Release Guide](INTEGRATION_FLOW.md)
 > - [Team Domain Instructions & Mapping](docs/INSTRUCTIONS.md)
 > - [Git & GitHub Beginner's Guide (CLI + VS Code / Desktop App)](docs/GIT_GUIDE.md)
 > - [Core Team Operations & Review Playbook](docs/CORE_TEAM_PLAYBOOK.md)

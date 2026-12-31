@@ -1,22 +1,29 @@
 # HEC University Connect - Raw University Data Dictionary
 
-This document details the authentic **operational transactional datasets** exported by the 5 participating universities (**MUET, KU, QAU, NUST, NED**) and stored under:
+This document details the operational transactional datasets received from
+participating universities and stored under:
 ```text
-data/universities/
-├── MUET/
-├── KU/
-├── QAU/
-├── NUST/
-└── NED/
+data/universities/<university_code>/
+teams/team-*/data/raw/<university_code>/
 ```
 
-Each university folder contains the raw tables exported directly from that university's operational databases. Each group team picks their topic's files across these 5 universities, imports them into their `teams/team-XX/01_staging/` folder, performs ETL cleaning in `02_clean/`, and builds their star schema in `03_model/`.
+For the full integrated architecture, ownership, and current release status,
+see the root [INTEGRATION_FLOW.md](../../INTEGRATION_FLOW.md). Team 09 and Team
+10 integration is managed by Core Team member **[Name / GitHub Handle]**.
+
+Each source folder may contain raw exports from that institution's operational
+systems. Loaders discover folders and use their codes as natural keys; teams
+select the domain files they own, stage raw values, clean them, and build their
+star schema.
 
 ---
 
 ## 1. Table Inventory in Each University Folder
 
-Every university directory (`data/universities/<UNI_CODE>/`) contains the following 24 operational tables:
+The following is the current 24-file domain catalog. A source drop may contain
+only the datasets supplied for that batch; it is not required to contain all
+24 files. Missing optional/domain files are not a university-count or DDL
+constraint.
 
 | # | File Name | Topic / Team Owner | Description & Operational Columns |
 | :--- | :--- | :--- | :--- |
@@ -38,12 +45,12 @@ Every university directory (`data/universities/<UNI_CODE>/`) contains the follow
 | 16 | `journals.csv` | Team 08 (Research) | `journal_id, journal_name, publisher, country, quartile` |
 | 17 | `publications.csv` | Team 08 (Research) | `paper_id, journal_id, publication_date, paper_title, citations, impact_factor, author_count` |
 | 18 | `paper_authors.csv` | Team 08 (Research) | `paper_id, faculty_id, author_order` |
-| 19 | `facility_types.csv` | Team 09 (Facilities) | `facility_type_id, facility_type_name, facility_group, unit_name` |
-| 20 | `facilities.csv` | Team 09 (Facilities) | `snapshot_id, facility_type_id, year, units_available, capacity, occupied` |
-| 21 | `hostel_occupancy.csv` | Team 09 (Facilities) | `year, hostel_name, rooms, capacity, students_living` |
-| 22 | `employers.csv` | Team 10 (Alumni) | `employer_id, employer_name, industry, city, employer_size` |
-| 23 | `graduates.csv` | Team 10 (Alumni) | `student_id, graduation_year, final_cgpa` |
-| 24 | `employment_survey.csv` | Team 10 (Alumni) | `placement_id, student_id, employer_id, job_start_date, start_salary, months_to_job, status` |
+| 19 | `facility_types.csv` | Team 09 (Campus & Hostels) | `facility_type_id, facility_type_name, facility_group, unit_name` |
+| 20 | `facilities.csv` | Team 09 (Campus & Hostels) | `snapshot_id, facility_type_id, year, units_available, capacity, occupied` |
+| 21 | `hostel_occupancy.csv` | Team 09 (Campus & Hostels) | `year, hostel_name, rooms, capacity, students_living` |
+| 22 | `employers.csv` | Team 10 (Alumni & Jobs) | `employer_id, employer_name, industry, city, employer_size` |
+| 23 | `graduates.csv` | Team 10 (Alumni & Jobs) | `student_id, graduation_year, final_cgpa` |
+| 24 | `employment_survey.csv` | Team 10 (Alumni & Jobs) | `placement_id, student_id, employer_id, job_start_date, start_salary, months_to_job, status` |
 
 ---
 
@@ -64,9 +71,13 @@ The operational data contains real-world defects that teams must clean in `02_cl
 
 ## 3. Team Workflow (How Each Team Uses This Data)
 
-1. **Pick Data**: Team members browse `data/universities/` and select their topic's files from all 5 universities.
-   - Example: Team 07 copies `scholarship_awards.csv` and `scholarship_programs.csv` from `MUET/`, `KU/`, `QAU/`, `NUST/`, `NED/` into `teams/team-07/01_staging/`.
-2. **Stage**: Load into staging database (`tNN_stg`).
+1. **Pick Data**: Team members browse the discovered source folders and select
+   the files for their topic.
+   - Example: Team 07 selects `scholarship_awards.csv` and
+     `scholarship_programs.csv` from each available source folder.
+2. **Stage**: Load through the core Python loader into shared PostgreSQL
+   `staging`. Team-local `tNN_stg` names in historical materials are not the
+   current integrated contract.
 3. **Clean (`02_clean`)**: Write SQL cleaning scripts to fix casing, parse dates, cast numeric amounts, and remove duplicates.
 4. **Model (`03_model`)**: Build target dimension and fact tables according to the Data Model Catalog.
 5. **Test (`04_tests`)**: Run validation queries ensuring zero orphan keys and valid measurement ranges.
