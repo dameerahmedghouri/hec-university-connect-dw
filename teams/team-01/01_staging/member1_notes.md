@@ -1,7 +1,10 @@
 # Member 1: Source Data & Staging - Work Summary & Notes
 
+> Historical SQLite/sample-run notes; not current Neon instructions or expected
+> runtime counts. See the [integration runbook](../../../INTEGRATION_FLOW.md).
+
 ## 1. Scope Completed
-- Processed 10 source CSV files across 5 universities (`MUET`, `KU`, `QAU`, `NUST`, `NED`).
+- Processed the source CSV files available at the time of this historical sample run.
 - Generated complete source files inventory report (`source_files_inventory_report.csv`).
 - Setup SQLite staging database (`hec_data_warehouse.db`) with raw staging tables (`stg_applicants` and `stg_admission_status`).
 

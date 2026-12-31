@@ -1,5 +1,5 @@
 -- Team 04: Course Enrolment — Canonical PostgreSQL Staging DDL
--- Source CSVs: data/universities/{KU,MUET,NED,NUST,QAU}/
+-- Source CSVs are discovered under the configured raw-data roots.
 CREATE SCHEMA IF NOT EXISTS staging;
 
 -- Team 04: Course Enrolment

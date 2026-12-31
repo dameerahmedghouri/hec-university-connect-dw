@@ -5,14 +5,7 @@ SELECT
     f.enrollment_id,
     f.student_id,
     f.uni_code,
-    CASE f.uni_code
-        WHEN 'KU'   THEN 'University of Karachi'
-        WHEN 'MUET' THEN 'Mehran University of Engineering & Technology'
-        WHEN 'NED'  THEN 'NED University of Engineering & Technology'
-        WHEN 'NUST' THEN 'National University of Sciences & Technology'
-        WHEN 'QAU'  THEN 'Quaid-i-Azam University'
-        ELSE 'Unknown University'
-    END AS university_name,
+    u.university_name,
     f.program_code,
     f.faculty_id,
     f.date_key,
@@ -33,6 +26,8 @@ SELECT
         ELSE 0 
     END AS is_low_attendance
 FROM fact_enrollment f
+INNER JOIN dw.dim_university u
+    ON u.uni_code = f.uni_code
 INNER JOIN dim_course d 
     ON f.course_code = d.course_code;
 
