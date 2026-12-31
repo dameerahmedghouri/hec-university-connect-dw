@@ -75,11 +75,12 @@ Cleaning applied: `TRIM`, upper case for codes, `hrs` removed, numeric columns c
 | uni_code_valid | 0 |
 | fact_matches_source | 0 |
 
+
 ## 5. Dashboard
 
-Built in Looker Studio from the `v_program_dashboard` output (150 rows).
+Built in Power BI (`dashboard/team02_dashboard.pbix`), 150 rows.
 Totals: 12,080 seats, 11,038 enrolled, utilization 91.37%.
-Visuals: three scorecards, university wise column chart, year wise line chart, program wise utilization bar chart, filters for `uni_code` and `year`.
+Visuals: four cards, enrolled vs vacant chart, university wise column chart, year wise enrollment chart, program wise enrollment chart, filters for university, year and program.
 
 ## 6. Limitations
 
