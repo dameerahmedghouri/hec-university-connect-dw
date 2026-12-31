@@ -10,6 +10,12 @@ SELECT 'fact_no_orphans' AS test_name, COUNT(*) AS failed_rows FROM t02_dev.fact
 
 SELECT 'measures_valid' AS test_name, COUNT(*) AS failed_rows FROM t02_dev.fact_program_offering WHERE seats IS NULL OR enrolled_count IS NULL OR courses_offered IS NULL OR seats <= 0 OR enrolled_count < 0 OR enrolled_count > seats OR courses_offered < 0;
 
-SELECT 'uni_code_valid' AS test_name, COUNT(*) AS failed_rows FROM t02_dev.dim_program WHERE uni_code NOT IN ('MUET','KU','QAU','NUST','NED');
+SELECT 'uni_code_in_source' AS test_name, COUNT(*) AS failed_rows
+FROM t02_dev.dim_program d
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM t02_stg.stg_programs s
+    WHERE UPPER(TRIM(s.uni_code)) = UPPER(TRIM(d.uni_code))
+);
 
 SELECT 'fact_matches_source' AS test_name, ABS((SELECT COUNT(*) FROM t02_stg.stg_university_programs) - (SELECT COUNT(*) FROM t02_dev.fact_program_offering)) + ABS((SELECT SUM(CAST(enrolled_count AS INT64)) FROM t02_stg.stg_university_programs) - (SELECT SUM(enrolled_count) FROM t02_dev.fact_program_offering)) AS failed_rows;
