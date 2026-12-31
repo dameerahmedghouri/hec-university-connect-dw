@@ -12,12 +12,6 @@
 -- =============================================================================
 
 -- Tear down dependent dw objects safely before rebuilding (full refresh)
-DROP VIEW IF EXISTS dw.v_alumni_employment_summary CASCADE;
-DROP VIEW IF EXISTS dw.v_fee_collection_summary CASCADE;
-DROP VIEW IF EXISTS dw.v_university_executive_summary CASCADE;
-DROP VIEW IF EXISTS dw.v_program_dashboard CASCADE;
-DROP VIEW IF EXISTS dw.v_facility_ratios CASCADE;
-DROP VIEW IF EXISTS dw.v_hostel_occupancy CASCADE;
 
 DROP TABLE IF EXISTS dw.bridge_paper_author CASCADE;
 DROP TABLE IF EXISTS dw.fact_alumni_placement CASCADE;

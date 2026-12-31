@@ -10,7 +10,6 @@ Standardized for the **HEC University Connect** 3-layer Medallion Data Warehouse
 ## Owned Warehouse Objects
 - `dw.dim_employer (11 employers incl. E000)`
 - `dw.fact_alumni_placement (1,200 rows)`
-- `dw.v_alumni_employment_summary (view)`
 
 ## Shared Dimensions Protected (Owned by Core)
 - `dim_student`
