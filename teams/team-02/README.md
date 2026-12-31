@@ -9,7 +9,6 @@ Standardized for the **HEC University Connect** 3-layer Medallion Data Warehouse
 ## Owned Warehouse Objects
 - `dw.dim_program (shared)`
 - `dw.fact_program_offering (150 rows)`
-- `dw.v_program_dashboard (view)`
 
 ## Shared Dimensions Protected (Owned by Core)
 - `dim_program (8 canonical programs — built by Core; BS-CS excluded)`

@@ -34,22 +34,3 @@ CREATE INDEX ix_fact_po_uni  ON dw.fact_program_offering(university_key);
 CREATE INDEX ix_fact_po_prog ON dw.fact_program_offering(program_key);
 
 -- -----------------------------------------------------------------------------
-
--- Team 02 dashboard view
-CREATE VIEW dw.v_program_dashboard AS
-SELECT
-    u.uni_code,
-    u.university_name,
-    p.program_code,
-    p.program_name,
-    p.department,
-    p.degree_level,
-    f.academic_year,
-    f.seats,
-    f.enrolled_count,
-    f.courses_offered,
-    ROUND(100.0 * f.enrolled_count / NULLIF(f.seats, 0), 2) AS seat_fill_pct
-FROM dw.fact_program_offering f
-JOIN dw.dim_university u ON u.university_key = f.university_key
-JOIN dw.dim_program p    ON p.program_key = f.program_key;
-
