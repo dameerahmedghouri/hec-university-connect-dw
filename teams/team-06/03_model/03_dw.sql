@@ -67,23 +67,3 @@ CREATE INDEX ix_fact_fee_uni ON dw.fact_fee_payment(university_key);
 CREATE INDEX ix_fact_fee_ft  ON dw.fact_fee_payment(fee_type_key);
 
 -- -----------------------------------------------------------------------------
-
--- Team 06 fee collection summary view
-CREATE VIEW dw.v_fee_collection_summary AS
-SELECT
-    u.uni_code,
-    u.university_name,
-    ft.fee_type_name,
-    ft.fee_category,
-    f.semester_code,
-    COUNT(*)                                                                  AS total_challans,
-    COUNT(*) FILTER (WHERE f.is_paid)                                         AS paid_challans,
-    SUM(f.amount_due_pkr)                                                     AS total_billed_pkr,
-    SUM(f.amount_paid_pkr)                                                    AS total_collected_pkr,
-    SUM(f.outstanding_pkr)                                                    AS total_outstanding_pkr,
-    ROUND(100.0 * SUM(f.amount_paid_pkr) / NULLIF(SUM(f.amount_due_pkr), 0), 2) AS collection_rate_pct
-FROM dw.fact_fee_payment f
-JOIN dw.dim_university u ON u.university_key = f.university_key
-JOIN dw.dim_fee_type ft  ON ft.fee_type_key = f.fee_type_key
-GROUP BY u.uni_code, u.university_name, ft.fee_type_name, ft.fee_category, f.semester_code;
-

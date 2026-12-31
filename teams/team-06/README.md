@@ -10,7 +10,6 @@ Standardized for the **HEC University Connect** 3-layer Medallion Data Warehouse
 ## Owned Warehouse Objects
 - `dw.dim_fee_type (6 types)`
 - `dw.fact_fee_payment (6,000 rows)`
-- `dw.v_fee_collection_summary (view)`
 
 ## Shared Dimensions Protected (Owned by Core)
 - `dim_student`
