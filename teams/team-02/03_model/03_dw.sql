@@ -33,4 +33,3 @@ JOIN dw.dim_program p    ON p.program_code = up.program_code;
 CREATE INDEX ix_fact_po_uni  ON dw.fact_program_offering(university_key);
 CREATE INDEX ix_fact_po_prog ON dw.fact_program_offering(program_key);
 
--- -----------------------------------------------------------------------------
