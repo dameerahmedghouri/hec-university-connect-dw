@@ -2,6 +2,8 @@
 
 Standardized for the **HEC University Connect** 3-layer Medallion Data Warehouse (`staging` → `clean` → `dw`) on **Neon PostgreSQL 18**.
 
+For the current integrated runbook and release status, see [INTEGRATION_FLOW.md](../../INTEGRATION_FLOW.md). Counts below describe the prototype sample, not operational limits or fixed assertions. Historical SQLite notes are not current production instructions.
+
 ## Source Data (Single Source of Truth)
 - `data/universities/<UNI>/applicants.csv`
 - `data/universities/<UNI>/admission_status.csv`
@@ -20,7 +22,7 @@ Standardized for the **HEC University Connect** 3-layer Medallion Data Warehouse
 - [04_tests/04_tests.sql](04_tests/04_tests.sql) — Row count, grain, range, and orphan FK tests
 
 ## Integration Notes
-- Standardized SQLite syntax to PostgreSQL 18; removed broken clean_applicants_v4 refs; excluded misplaced Team 02 program SQL files; applicant demographics stored on dw.fact_admission.
+- The canonical core pipeline is PostgreSQL. Historical SQLite syntax and broken `clean_applicants_v4` references are not production objects; applicant demographics are stored on `dw.fact_admission`.
 ## Run Full Warehouse Pipeline
 ```bash
 cp .env.example .env   # set DATABASE_URL

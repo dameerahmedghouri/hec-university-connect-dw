@@ -1,7 +1,16 @@
 # Team 02 Documentation
 
-Universities: MUET, KU, QAU, NUST, NED
-Source: `data/universities/<UNI>/programs.csv` and `university_programs.csv` (10 files, read only)
+> **Historical team-level profile and local test report.** The counts and
+> DuckDB/BigQuery references below describe the original submission workflow,
+> not Neon execution or current production validation. The integrated
+> PostgreSQL runbook is [INTEGRATION_FLOW.md](../../../INTEGRATION_FLOW.md);
+> use the core shared `staging` → `clean` → `dw` pipeline for release runs.
+> Team 09/10 integration is managed by Core Team member
+> **[Name / GitHub Handle]**.
+
+Source: `data/universities/<code>/programs.csv` and
+`university_programs.csv`, discovered from the available raw folders. The
+counts below describe the historical sample files only.
 
 ## 1. Source audit
 
@@ -31,7 +40,7 @@ Source: `data/universities/<UNI>/programs.csv` and `university_programs.csv` (10
 | Cleaning | `02_clean/02_clean_programs.sql` | `t02_dev.clean_programs` (40), `t02_dev.clean_university_programs` (150) |
 | Model | `03_model/03_dim_program.sql`, `03_fact_program_offering.sql` | `dim_program` (40), `fact_program_offering` (150) |
 | Tests | `04_tests/04_test_program_model.sql` | 7 queries, all return 0 |
-| Dashboard | `dashboard/v_program_dashboard.sql` | view with 150 rows |
+| Dashboard | Historical local view output | Not part of the current shared `dw` model; use `fact_program_offering` for Power BI |
 
 Cleaning applied: `TRIM`, upper case for codes, `hrs` removed, numeric columns cast to INT64.
 
@@ -42,7 +51,7 @@ Cleaning applied: `TRIM`, upper case for codes, `hrs` removed, numeric columns c
 | Column | Type | Description |
 |---|---|---|
 | program_key | INT64 | Surrogate key |
-| uni_code | STRING | MUET, KU, QAU, NUST or NED |
+| uni_code | STRING | Natural key derived from source folder metadata |
 | program_id | STRING | Program code from source (for example BSCS) |
 | program_title | STRING | Program name |
 | department | STRING | Department |
@@ -50,7 +59,7 @@ Cleaning applied: `TRIM`, upper case for codes, `hrs` removed, numeric columns c
 | degree_level | STRING | BS or MS |
 | duration_years | INT64 | Program duration in years |
 | total_credit_hours | INT64 | Total credit hours |
-| is_current | BOOL | Always TRUE, source has no history |
+| is_current | BOOL | Historical Team 02 schema used `TRUE`; canonical Neon `dw.dim_program` now keeps SCD Type 2 versions and current-row flags |
 
 ### fact_program_offering (grain: one row per university, program and year)
 
@@ -77,12 +86,17 @@ Cleaning applied: `TRIM`, upper case for codes, `hrs` removed, numeric columns c
 
 ## 5. Dashboard
 
-Built in Looker Studio from the `v_program_dashboard` output (150 rows).
+Historical Looker Studio screenshots used `v_program_dashboard` output. This
+view is not loaded or used in Power BI; use the base `fact_program_offering`
+table for Power BI measures. SQL view definitions and cleanup are separate
+from this Power BI configuration.
 Totals: 12,080 seats, 11,038 enrolled, utilization 91.37%.
 Visuals: three scorecards, university wise column chart, year wise line chart, program wise utilization bar chart, filters for `uni_code` and `year`.
 
 ## 6. Limitations
 
+- Team 02's BigQuery/SQLite/DuckDB SQL and local runners are isolated
+  historical/reference artifacts, not part of the Neon PostgreSQL runtime.
 - SQL was executed locally in DuckDB with the same table names. It has not yet been run in BigQuery (`t02_stg`, `t02_dev`), so BigQuery results are not claimed.
 - The PRD also lists `program_mode`, discipline, accreditation and SCD2 date columns for `dim_program`. They are not in the source data and were not invented.
 - `fact_program_offering` stores `year` only. No `date_key` was created because the source has no dates.

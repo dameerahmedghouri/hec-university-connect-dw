@@ -98,11 +98,7 @@ WITH cleaned AS
             ELSE NULL
         END AS admission_date,
 
-        CASE
-            WHEN UPPER(TRIM(university)) = 'MUEST' THEN 'MUET'
-            WHEN UPPER(TRIM(university)) = 'QUA' THEN 'QAU'
-            ELSE UPPER(TRIM(university))
-        END AS university
+        SPLIT_PART(UPPER(TRIM(applicant_id)), '-', 2) AS university
 
     FROM staging.applicants_raw
 
@@ -124,21 +120,11 @@ CREATE TABLE staging.admission_status_clean AS
 
 WITH cleaned AS
 (
-    SELECT DISTINCT ON
-    (
-        UPPER(TRIM(applicant_id)),
-        UPPER(TRIM(university))
-    )
+    SELECT DISTINCT ON (UPPER(TRIM(applicant_id)))
 
         UPPER(TRIM(applicant_id)) AS applicant_id,
 
-        CASE
-            WHEN UPPER(TRIM(university)) = 'MUEST'
-                THEN 'MUET'
-            WHEN UPPER(TRIM(university)) = 'QUA'
-                THEN 'QAU'
-            ELSE UPPER(TRIM(university))
-        END AS university,
+        SPLIT_PART(UPPER(TRIM(applicant_id)), '-', 2) AS university,
 
         CASE
             WHEN UPPER(TRIM(status)) = 'ADMITTED'
