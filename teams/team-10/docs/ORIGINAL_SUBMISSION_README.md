@@ -1,6 +1,13 @@
 # Team 10 | Alumni & Employment
 
-[Beginner guide](docs/beginner_guide_team10.md) · [Data dictionary and validation](docs/validation.md)
+> **Archived original-submission instructions.** The local SQLite and optional
+> BigQuery steps below are historical, not the current production workflow.
+> Team 10 integration is managed by Core Team member **[Name / GitHub Handle]**
+> on canonical branch `origin/team-10`. The extra
+> `origin/team-10-alumni-employment` branch is deprecated. Use the root
+> [INTEGRATION_FLOW.md](../../../INTEGRATION_FLOW.md) for current instructions.
+
+[Beginner guide](beginner_guide_team10.md) · [Data dictionary and validation](validation.md)
 
 The source is the Team 10 staging folder at commit 742f2145f220c0a3827ecfe201b710cb4421def3. All 15 CSV files remain unchanged. Data covers the 2021–2024 graduation cohorts at KU, MUET, NED, NUST and QAU.
 
@@ -27,4 +34,4 @@ Generate a new script with embedded source values using the following command. U
 python teams/team-10/run.py --bigquery Team10.sql
 ```
 
-In an approved GoogleSQL project supporting INSERT, run the full script. It creates datasets if permitted and replaces named objects in t10_stg and t10_dev. The raw DDL by itself loads no rows. Review all assertions before using dashboard/05_kpis.sql. Do not commit the generated full script. Native BigQuery execution is pending. The included HTML dashboard reads the local snapshot. If the core team requires Power BI or Looker Studio, connect those reports to the two SQL views and reconcile their metrics against docs/validation.md.
+In an approved GoogleSQL project supporting INSERT, run the full script. It creates datasets if permitted and replaces named objects in t10_stg and t10_dev. The raw DDL by itself loads no rows. Review all assertions before using dashboard/05_kpis.sql. Do not commit the generated full script. Native BigQuery execution is pending. The included HTML dashboard reads the local snapshot. This is a historical submission note: `dw.v_alumni_employment_summary` is not loaded or used by Power BI. The primary Power BI model uses only the 23 `dw` base tables; follow the [Power BI KPI guide](../../../docs/POWERBI_COMPLETE_KPIS_VERIFIED.pdf).

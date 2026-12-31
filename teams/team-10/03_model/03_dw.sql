@@ -62,5 +62,3 @@ JOIN dw.dim_employer e   ON e.employer_id = es.employer_id;
 
 CREATE INDEX ix_fact_alum_uni ON dw.fact_alumni_placement(university_key);
 CREATE INDEX ix_fact_alum_emp ON dw.fact_alumni_placement(employer_key);
-
--- =============================================================================

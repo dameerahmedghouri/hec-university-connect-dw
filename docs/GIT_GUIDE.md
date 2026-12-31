@@ -1,5 +1,10 @@
 # Git Guide — Teams & Members Ke Liye
 
+Current branch ownership and the deprecated Team 10 branch are listed in the
+[master integration flow](../INTEGRATION_FLOW.md). Use `origin/team-09` and
+`origin/team-10` as canonical remote refs; do not use
+`origin/team-10-alumni-employment`.
+
 Yeh guide sab team members ke liye hai taake Git aur GitHub par kaam karte waqt koi confusion na ho aur kisi ka code zaya na ho.
 
 ---

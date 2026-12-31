@@ -1,10 +1,14 @@
 # Member Task - Khatija
 
+> Historical student task assignment. Current integration ownership and
+> production instructions are in the
+> [master integration flow](../../../INTEGRATION_FLOW.md).
+
 ## Primary Area
 Staging and initial profiling.
 
 ## Assigned Work
-1. Collect Team 09 source files from all 5 universities:
+1. Collect Team 09 source files from all discovered university folders:
    - `facility_types.csv`
    - `facilities.csv`
    - `hostel_occupancy.csv`

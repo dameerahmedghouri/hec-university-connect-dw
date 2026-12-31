@@ -10,9 +10,23 @@ CREATE SCHEMA IF NOT EXISTS staging;
 CREATE SCHEMA IF NOT EXISTS clean;
 CREATE SCHEMA IF NOT EXISTS dw;
 
+CREATE TABLE IF NOT EXISTS staging.etl_file_manifest (
+    source_file TEXT PRIMARY KEY,
+    content_sha256 TEXT NOT NULL,
+    loaded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS staging.stg_university_metadata (
+    uni_code TEXT NOT NULL,
+    source_file TEXT NOT NULL,
+    university_name TEXT,
+    city TEXT,
+    province TEXT,
+    loaded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- Team 01: Students & Admissions
-DROP TABLE IF EXISTS staging.stg_applicants CASCADE;
-CREATE TABLE staging.stg_applicants (
+CREATE TABLE IF NOT EXISTS staging.stg_applicants (
     uni_code          TEXT NOT NULL,
     source_file       TEXT NOT NULL,
     applicant_id      TEXT,
@@ -28,8 +42,7 @@ CREATE TABLE staging.stg_applicants (
     loaded_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS staging.stg_admission_status CASCADE;
-CREATE TABLE staging.stg_admission_status (
+CREATE TABLE IF NOT EXISTS staging.stg_admission_status (
     uni_code      TEXT NOT NULL,
     source_file   TEXT NOT NULL,
     applicant_id  TEXT,
@@ -39,8 +52,7 @@ CREATE TABLE staging.stg_admission_status (
 );
 
 -- Team 02: Academic Programs
-DROP TABLE IF EXISTS staging.stg_programs CASCADE;
-CREATE TABLE staging.stg_programs (
+CREATE TABLE IF NOT EXISTS staging.stg_programs (
     uni_code            TEXT NOT NULL,
     source_file         TEXT NOT NULL,
     program_code        TEXT,
@@ -53,8 +65,7 @@ CREATE TABLE staging.stg_programs (
     loaded_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS staging.stg_university_programs CASCADE;
-CREATE TABLE staging.stg_university_programs (
+CREATE TABLE IF NOT EXISTS staging.stg_university_programs (
     uni_code         TEXT NOT NULL,
     source_file      TEXT NOT NULL,
     program_code     TEXT,
@@ -66,8 +77,7 @@ CREATE TABLE staging.stg_university_programs (
 );
 
 -- Team 03: Faculty Directory
-DROP TABLE IF EXISTS staging.stg_faculty CASCADE;
-CREATE TABLE staging.stg_faculty (
+CREATE TABLE IF NOT EXISTS staging.stg_faculty (
     uni_code        TEXT NOT NULL,
     source_file     TEXT NOT NULL,
     faculty_id      TEXT,
@@ -81,8 +91,7 @@ CREATE TABLE staging.stg_faculty (
     loaded_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS staging.stg_faculty_yearly CASCADE;
-CREATE TABLE staging.stg_faculty_yearly (
+CREATE TABLE IF NOT EXISTS staging.stg_faculty_yearly (
     uni_code          TEXT NOT NULL,
     source_file       TEXT NOT NULL,
     faculty_year_id   TEXT,
@@ -95,8 +104,7 @@ CREATE TABLE staging.stg_faculty_yearly (
 );
 
 -- Team 04: Course Enrolment
-DROP TABLE IF EXISTS staging.stg_course_sections CASCADE;
-CREATE TABLE staging.stg_course_sections (
+CREATE TABLE IF NOT EXISTS staging.stg_course_sections (
     uni_code        TEXT NOT NULL,
     source_file     TEXT NOT NULL,
     section_id      TEXT,
@@ -111,8 +119,7 @@ CREATE TABLE staging.stg_course_sections (
     loaded_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS staging.stg_enrollments CASCADE;
-CREATE TABLE staging.stg_enrollments (
+CREATE TABLE IF NOT EXISTS staging.stg_enrollments (
     uni_code            TEXT NOT NULL,
     source_file         TEXT NOT NULL,
     enrollment_id       TEXT,
@@ -124,8 +131,7 @@ CREATE TABLE staging.stg_enrollments (
 );
 
 -- Team 05: Exams & Grades
-DROP TABLE IF EXISTS staging.stg_exam_marks CASCADE;
-CREATE TABLE staging.stg_exam_marks (
+CREATE TABLE IF NOT EXISTS staging.stg_exam_marks (
     uni_code     TEXT NOT NULL,
     source_file  TEXT NOT NULL,
     result_id    TEXT,
@@ -139,8 +145,7 @@ CREATE TABLE staging.stg_exam_marks (
     loaded_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS staging.stg_grade_scale CASCADE;
-CREATE TABLE staging.stg_grade_scale (
+CREATE TABLE IF NOT EXISTS staging.stg_grade_scale (
     uni_code       TEXT NOT NULL,
     source_file    TEXT NOT NULL,
     grade_code     TEXT,
@@ -152,8 +157,7 @@ CREATE TABLE staging.stg_grade_scale (
 );
 
 -- Team 06: Tuition Fees
-DROP TABLE IF EXISTS staging.stg_fee_types CASCADE;
-CREATE TABLE staging.stg_fee_types (
+CREATE TABLE IF NOT EXISTS staging.stg_fee_types (
     uni_code            TEXT NOT NULL,
     source_file         TEXT NOT NULL,
     fee_type_id         TEXT,
@@ -163,8 +167,7 @@ CREATE TABLE staging.stg_fee_types (
     loaded_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS staging.stg_fee_challans CASCADE;
-CREATE TABLE staging.stg_fee_challans (
+CREATE TABLE IF NOT EXISTS staging.stg_fee_challans (
     uni_code     TEXT NOT NULL,
     source_file  TEXT NOT NULL,
     challan_no   TEXT,
@@ -176,8 +179,7 @@ CREATE TABLE staging.stg_fee_challans (
     loaded_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS staging.stg_bank_payments CASCADE;
-CREATE TABLE staging.stg_bank_payments (
+CREATE TABLE IF NOT EXISTS staging.stg_bank_payments (
     uni_code      TEXT NOT NULL,
     source_file   TEXT NOT NULL,
     payment_id    TEXT,
@@ -189,8 +191,7 @@ CREATE TABLE staging.stg_bank_payments (
 );
 
 -- Team 07: Scholarships
-DROP TABLE IF EXISTS staging.stg_scholarship_programs CASCADE;
-CREATE TABLE staging.stg_scholarship_programs (
+CREATE TABLE IF NOT EXISTS staging.stg_scholarship_programs (
     uni_code          TEXT NOT NULL,
     source_file       TEXT NOT NULL,
     scholarship_id    TEXT,
@@ -201,8 +202,7 @@ CREATE TABLE staging.stg_scholarship_programs (
     loaded_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS staging.stg_scholarship_awards CASCADE;
-CREATE TABLE staging.stg_scholarship_awards (
+CREATE TABLE IF NOT EXISTS staging.stg_scholarship_awards (
     uni_code        TEXT NOT NULL,
     source_file     TEXT NOT NULL,
     award_id        TEXT,
@@ -215,8 +215,7 @@ CREATE TABLE staging.stg_scholarship_awards (
 );
 
 -- Team 08: Research & Publications
-DROP TABLE IF EXISTS staging.stg_journals CASCADE;
-CREATE TABLE staging.stg_journals (
+CREATE TABLE IF NOT EXISTS staging.stg_journals (
     uni_code      TEXT NOT NULL,
     source_file   TEXT NOT NULL,
     journal_id    TEXT,
@@ -227,8 +226,7 @@ CREATE TABLE staging.stg_journals (
     loaded_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS staging.stg_publications CASCADE;
-CREATE TABLE staging.stg_publications (
+CREATE TABLE IF NOT EXISTS staging.stg_publications (
     uni_code          TEXT NOT NULL,
     source_file       TEXT NOT NULL,
     paper_id          TEXT,
@@ -241,8 +239,7 @@ CREATE TABLE staging.stg_publications (
     loaded_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS staging.stg_paper_authors CASCADE;
-CREATE TABLE staging.stg_paper_authors (
+CREATE TABLE IF NOT EXISTS staging.stg_paper_authors (
     uni_code      TEXT NOT NULL,
     source_file   TEXT NOT NULL,
     paper_id      TEXT,
@@ -252,8 +249,7 @@ CREATE TABLE staging.stg_paper_authors (
 );
 
 -- Team 09: Campus & Hostels
-DROP TABLE IF EXISTS staging.stg_facility_types CASCADE;
-CREATE TABLE staging.stg_facility_types (
+CREATE TABLE IF NOT EXISTS staging.stg_facility_types (
     uni_code            TEXT NOT NULL,
     source_file         TEXT NOT NULL,
     facility_type_id    TEXT,
@@ -263,8 +259,7 @@ CREATE TABLE staging.stg_facility_types (
     loaded_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS staging.stg_facilities CASCADE;
-CREATE TABLE staging.stg_facilities (
+CREATE TABLE IF NOT EXISTS staging.stg_facilities (
     uni_code          TEXT NOT NULL,
     source_file       TEXT NOT NULL,
     snapshot_id       TEXT,
@@ -276,8 +271,7 @@ CREATE TABLE staging.stg_facilities (
     loaded_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS staging.stg_hostel_occupancy CASCADE;
-CREATE TABLE staging.stg_hostel_occupancy (
+CREATE TABLE IF NOT EXISTS staging.stg_hostel_occupancy (
     uni_code         TEXT NOT NULL,
     source_file      TEXT NOT NULL,
     year             TEXT,
@@ -289,8 +283,7 @@ CREATE TABLE staging.stg_hostel_occupancy (
 );
 
 -- Team 10: Alumni & Employment
-DROP TABLE IF EXISTS staging.stg_employers CASCADE;
-CREATE TABLE staging.stg_employers (
+CREATE TABLE IF NOT EXISTS staging.stg_employers (
     uni_code       TEXT NOT NULL,
     source_file    TEXT NOT NULL,
     employer_id    TEXT,
@@ -301,8 +294,7 @@ CREATE TABLE staging.stg_employers (
     loaded_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS staging.stg_graduates CASCADE;
-CREATE TABLE staging.stg_graduates (
+CREATE TABLE IF NOT EXISTS staging.stg_graduates (
     uni_code         TEXT NOT NULL,
     source_file      TEXT NOT NULL,
     student_id       TEXT,
@@ -311,8 +303,7 @@ CREATE TABLE staging.stg_graduates (
     loaded_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-DROP TABLE IF EXISTS staging.stg_employment_survey CASCADE;
-CREATE TABLE staging.stg_employment_survey (
+CREATE TABLE IF NOT EXISTS staging.stg_employment_survey (
     uni_code        TEXT NOT NULL,
     source_file     TEXT NOT NULL,
     placement_id    TEXT,
