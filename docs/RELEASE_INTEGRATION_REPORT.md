@@ -100,9 +100,10 @@ used at the time and must not be used as ongoing row-count assertions.
 ## 4. Historical Executive Scorecard Snapshot
 
 This is a historical sample previously produced by
-`dw.v_university_executive_summary`. The view definition is removed from the
-active code and the Neon cleanup is pending. Current executive KPIs should be
-built in Power BI from the base facts; this snapshot is not live data.
+`dw.v_university_executive_summary`. It is not loaded or used in Power BI;
+current executive KPIs are built from the base facts. This snapshot is not
+live data. SQL view definitions and any cleanup are separate from the Power BI
+model and require their own approved change.
 
 | Uni | Applicants | Admitted | Students | Faculty | Publications | Fee Collection % | Exam Pass % | Alumni Employed % |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

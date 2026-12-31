@@ -9,15 +9,18 @@ The canonical architecture, before/after integration history, team ownership,
 branch policy, release blockers, setup, Power BI connection guidance, and SQL
 verification queries are in [INTEGRATION_FLOW.md](INTEGRATION_FLOW.md). The
 production candidate is a shared Neon PostgreSQL ROLAP pipeline:
-`staging` → `clean` → `dw`. Its target model contains 23 base tables and no
-presentation views; the one-time Neon view cleanup is pending execution.
-The primary Power BI model uses those `dw` base tables; see the
-[Power BI base-tables-first guide](POWERBI_COMPLETE_KPIS_VERIFIED.md).
+`staging` → `clean` → `dw`. The primary Power BI model imports only the 23
+`dw` base tables. See the
+[Power BI KPI guide](docs/POWERBI_COMPLETE_KPIS_VERIFIED.pdf).
 
 Team 09 (Campus & Hostels) and Team 10 (Alumni & Jobs) are managed and
 integrated by the new Core Team member **[Name / GitHub Handle]**. The
 canonical branches are `origin/team-09` and `origin/team-10`; the extra
 `origin/team-10-alumni-employment` branch is deprecated.
+Standalone Team 02/09/10 BigQuery or SQLite submissions are archived
+reference-only material and are not called by the Neon PostgreSQL runtime.
+The exact Type 1/2/3 dimension mapping and effective-date rules are in
+[INTEGRATION_FLOW.md](INTEGRATION_FLOW.md).
 
 ---
 
@@ -34,8 +37,10 @@ hec-university-connect-dw/
 │   ├── dimensions/                # Conformed shared dimension layer (after integration)
 │   └── integration/               # Cross-team merge and integration scripts
 │
-├── docs/                          # Project documentation
-│   └── INSTRUCTIONS.md            # Team workflow guide and topic assignments
+├── docs/                          # Project-wide guides, reports, and review docs
+│   ├── POWERBI_COMPLETE_KPIS_VERIFIED.pdf
+│   ├── INSTRUCTIONS.md
+│   └── ...
 │
 ├── teams/                         # Individual team workspaces
 │   ├── team-01/                   # Students & Admissions

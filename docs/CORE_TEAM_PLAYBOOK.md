@@ -63,12 +63,11 @@ than assuming branch names guarantee synchronization.
 
 ## Known blockers and historical material
 
-The pending core integration change removes shared-dimension table drops from
-`core/dimensions/04_shared_dimensions.sql` and uses persistent DDL/upserts.
-That change has not been verified in a Neon-backed recurring run. Team 07's
-legacy model and Team 01's standalone student-dimension script still drop
-shared dimensions; treat those scripts as excluded from the production run
-order until fixed or isolated.
+The core integration uses persistent DDL, SCD Type 1/2/3 merges, and
+transactional behavior checks; Neon-backed recurring execution remains
+unverified. Team 01 and Team 07 standalone dimension scripts now abort as
+reference-only artifacts before any legacy model statement runs. The exact
+history mapping is in [INTEGRATION_FLOW.md](../INTEGRATION_FLOW.md).
 
 Some team SQL and local runners originated as BigQuery/SQLite work. They are
 not automatically production-compatible because the repository now targets

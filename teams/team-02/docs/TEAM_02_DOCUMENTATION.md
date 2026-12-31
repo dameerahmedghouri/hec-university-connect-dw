@@ -59,7 +59,7 @@ Cleaning applied: `TRIM`, upper case for codes, `hrs` removed, numeric columns c
 | degree_level | STRING | BS or MS |
 | duration_years | INT64 | Program duration in years |
 | total_credit_hours | INT64 | Total credit hours |
-| is_current | BOOL | Always TRUE, source has no history |
+| is_current | BOOL | Historical Team 02 schema used `TRUE`; canonical Neon `dw.dim_program` now keeps SCD Type 2 versions and current-row flags |
 
 ### fact_program_offering (grain: one row per university, program and year)
 
@@ -86,14 +86,17 @@ Cleaning applied: `TRIM`, upper case for codes, `hrs` removed, numeric columns c
 
 ## 5. Dashboard
 
-Historical Looker Studio screenshots used the former `v_program_dashboard`
-output. The active Neon model no longer creates that view; use the base
-`fact_program_offering` table for Power BI measures.
+Historical Looker Studio screenshots used `v_program_dashboard` output. This
+view is not loaded or used in Power BI; use the base `fact_program_offering`
+table for Power BI measures. SQL view definitions and cleanup are separate
+from this Power BI configuration.
 Totals: 12,080 seats, 11,038 enrolled, utilization 91.37%.
 Visuals: three scorecards, university wise column chart, year wise line chart, program wise utilization bar chart, filters for `uni_code` and `year`.
 
 ## 6. Limitations
 
+- Team 02's BigQuery/SQLite/DuckDB SQL and local runners are isolated
+  historical/reference artifacts, not part of the Neon PostgreSQL runtime.
 - SQL was executed locally in DuckDB with the same table names. It has not yet been run in BigQuery (`t02_stg`, `t02_dev`), so BigQuery results are not claimed.
 - The PRD also lists `program_mode`, discipline, accreditation and SCD2 date columns for `dim_program`. They are not in the source data and were not invented.
 - `fact_program_offering` stores `year` only. No `date_key` was created because the source has no dates.

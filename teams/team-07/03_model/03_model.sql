@@ -1,12 +1,15 @@
 -- MODEL LAYER: star schema tables and load cleaned records into dimensions/fact.
-CREATE SCHEMA IF NOT EXISTS dw;
+-- Archived standalone model: Core owns shared `dw.dim_student`, `dim_university`,
+-- and `dim_date`; the old model below is intentionally non-executable.
+DO $$
+BEGIN
+    RAISE EXCEPTION
+        'Team 07 standalone model is reference-only; use core/integration/run_pipeline.py';
+END;
+$$;
 
-DROP TABLE IF EXISTS dw.fact_scholarship_award CASCADE;
-DROP TABLE IF EXISTS dw.dim_student CASCADE;
-DROP TABLE IF EXISTS dw.dim_university CASCADE;
-DROP TABLE IF EXISTS dw.dim_scholarship_program CASCADE;
-DROP TABLE IF EXISTS dw.dim_award_status CASCADE;
-DROP TABLE IF EXISTS dw.dim_date CASCADE;
+/*
+CREATE SCHEMA IF NOT EXISTS dw;
 
 -- ---------------------------------------------------------------------
 -- DIMENSIONS
@@ -249,6 +252,7 @@ BEGIN
         RAISE EXCEPTION 'Reconciliation fail: staging % <> fact % + rejected %', v_stg, v_fact, v_rej;
     END IF;
 END $$;
+*/
 
 COMMIT;
 

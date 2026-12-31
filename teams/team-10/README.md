@@ -25,7 +25,7 @@ For the current integrated runbook and release status, see [INTEGRATION_FLOW.md]
 - [04_tests/04_tests.sql](04_tests/04_tests.sql) — Row count, grain, range, and orphan FK tests
 
 ## Integration Notes
-- The core warehouse is the production PostgreSQL path. Team 10's SQLite rehearsal runner and legacy SQL are not Neon execution evidence; see the master flow for compatibility and release status. Cleaning standardizes formatted salary values and employment status.
+- The core warehouse is the production PostgreSQL path. Team 10's BigQuery/SQLite SQL and local rehearsal runner are isolated historical/reference artifacts, not part of the Neon runtime. Cleaning standardizes formatted salary values and employment status.
 - Original team submission notes preserved in [docs/ORIGINAL_SUBMISSION_README.md](docs/ORIGINAL_SUBMISSION_README.md).
 
 ## Run Full Warehouse Pipeline

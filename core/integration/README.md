@@ -43,23 +43,32 @@ Team member). Canonical refs: `origin/team-09` and `origin/team-10`;
 ## Files & Execution Order
 
 1. [01_create_schemas_and_staging.sql](01_create_schemas_and_staging.sql) — creates `staging`, `clean`, `dw` schemas and raw staging DDL.
-2. [00_remove_dw_reporting_views.sql](00_remove_dw_reporting_views.sql) — removes the six former `dw` reporting views with `RESTRICT`; safe to run directly in Neon without running the full ETL.
+2. `00_remove_dw_reporting_views.sql` — optional, separately approved legacy cleanup migration. It is **not** part of the routine pipeline; views are SQL-only/optional and are not Power BI dependencies.
 3. [02_load_staging.py](02_load_staging.py) — discovers university folders and batch-loads new/changed CSVs with PostgreSQL `COPY FROM STDIN`.
 4. [03_clean_layer.sql](03_clean_layer.sql) — cleans casing, gender, cities, degrees, banks, semesters, mixed dates (`YYYY-MM-DD`, `DD/MM/YYYY`, `DD-Mon-YYYY`), formatted numerics (`PKR`, `,`, `%`, `hrs`, `citations`), deduplicates, caps out-of-range values with DQ flags, and logs quarantined rows.
 5. [../dimensions/04_shared_dimensions.sql](../dimensions/04_shared_dimensions.sql) — upserts the conformed shared dimensions by natural key.
 6. [05_dw_model.sql](05_dw_model.sql) — loads domain dimensions, facts, and `bridge_paper_author`; creates indexes and constraints.
-7. [06_validation_tests.sql](06_validation_tests.sql) — automated checks for schema shape, source reconciliation, uniqueness, orphan FKs, format, ranges, and absence of presentation views. University coverage is compared dynamically with source codes.
+7. [06_validation_tests.sql](06_validation_tests.sql) — automated checks for schema shape, source reconciliation, uniqueness, SCD validity, orphan FKs, formats, and ranges. University coverage is compared dynamically with source codes.
+8. [07_scd_behavior_tests.sql](07_scd_behavior_tests.sql) — rollback-only checks for Type 1 overwrite, Type 2 expiry/new surrogate, Type 3 previous value, and rerun idempotence.
 
 ## Power BI model source
 
 Build the primary Power BI model from the 23 `dw` base tables
-(`dim_*`, `fact_*`, and `bridge_paper_author`) only. The former six `dw.v_*`
-views are no longer created by the pipeline; direct Neon cleanup is pending.
-Hostel detail remains in `clean.hostel_occupancy`, with no dedicated `dw` base
-table. The
-[Power BI base-tables-first guide](../../POWERBI_COMPLETE_KPIS_VERIFIED.md)
-lists the exact import inventory, relationship rules, role-playing dates, and
-measure patterns.
+(`dim_*`, `fact_*`, and `bridge_paper_author`) only. Do not load or use the six
+named reporting views; excluding them has no negative effect on the star
+schema and requires no SQL view changes. Hostel detail remains in
+`clean.hostel_occupancy`, with no dedicated `dw` base table. See the
+[Power BI KPI guide](../../docs/POWERBI_COMPLETE_KPIS_VERIFIED.pdf) for the
+exact import inventory, relationship rules, role-playing dates, and measures.
+
+## Dimension history
+
+The 12-dimension SCD mapping, tracked attributes, Type 3 previous-value
+columns, and effective-date policy are maintained in the root
+[INTEGRATION_FLOW.md](../../INTEGRATION_FLOW.md). Type 2 lookups use natural
+key plus event date; annual facts use December 31. Run the transactional
+[SCD behavior tests](07_scd_behavior_tests.sql) after the data-quality suite.
+The runner reports dimension inserted, updated, expired, and unchanged counts.
 
 ## How to Run
 
@@ -74,8 +83,8 @@ SIS/ERP exports, HEC registries, and APIs/webhooks should use the same
 `staging` → `clean` → `dw` contract. See [../../docs/LIVE_INGESTION.md](../../docs/LIVE_INGESTION.md).
 Actual row totals vary by source batch. The row counts below are example
 history, not live expectations or release limits. Local Team 09/10 runners and
-remaining BigQuery/SQLite SQL are rehearsal/reference artifacts, not the
-canonical PostgreSQL warehouse run.
+Team 02/09/10 legacy BigQuery/SQLite SQL and local runners are isolated
+reference artifacts, not part of the canonical Neon PostgreSQL runtime.
 
 ## Key Source Data Findings & Resolutions
 

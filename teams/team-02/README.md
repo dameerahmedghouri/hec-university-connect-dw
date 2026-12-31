@@ -23,6 +23,7 @@ For the current integrated runbook and release status, see [INTEGRATION_FLOW.md]
 
 ## Integration Notes
 - The core production pipeline is PostgreSQL and preserves the documented BS-CS clean-layer rule. Some standalone legacy files still contain BigQuery syntax and are reference-only until converted and validated; do not infer that every file in this folder is PostgreSQL-ready.
+- Team 02 BigQuery/SQLite/DuckDB SQL and local scripts are isolated historical/reference artifacts, not part of the Neon PostgreSQL runtime. Only `core/integration/run_pipeline.py` is the integrated execution path.
 ## Run Full Warehouse Pipeline
 ```bash
 cp .env.example .env   # set DATABASE_URL

@@ -19,9 +19,11 @@ Team 09 is responsible for the **Campus & Hostels** domain in this data warehous
 - `dim_facility_type`
 - `fact_facility_snapshot`
 
-The former `dw.v_facility_ratios` and `dw.v_hostel_occupancy` views are no
-longer created by the pipeline; their Neon cleanup is pending. Facility KPIs
-use the base fact table; hostel detail remains in `clean.hostel_occupancy`.
+Power BI does not load or use `dw.v_facility_ratios` or
+`dw.v_hostel_occupancy`. Facility KPIs use `dw.fact_facility_snapshot`;
+hostel detail remains in `clean.hostel_occupancy` and has no `dw` base fact.
+Skipping the views does not affect the Power BI star schema. SQL view lifecycle
+is separate and requires its own approved cleanup change.
 
 ### Workflow coverage
 - `01_staging/`: ingest raw files for all discovered university sources
@@ -30,6 +32,9 @@ use the base fact table; hostel detail remains in `clean.hostel_occupancy`.
 - `04_tests/`: run quality and integrity checks
 - `dashboard/`: create analytics visuals and KPIs
 - `docs/`: maintain Team 09 documentation
+
+Team 09 BigQuery/SQLite SQL and local rehearsal files are historical/reference
+artifacts only; the Neon runtime uses the Core PostgreSQL pipeline.
 
 ## Team Structure
 - **Team Leader:** Muhammad Daniyal

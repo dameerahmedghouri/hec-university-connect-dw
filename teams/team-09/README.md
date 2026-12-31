@@ -23,7 +23,7 @@ For the current integrated runbook and release status, see [INTEGRATION_FLOW.md]
 - [04_tests/04_tests.sql](04_tests/04_tests.sql) — Row count, grain, range, and orphan FK tests
 
 ## Integration Notes
-- The core warehouse is the production PostgreSQL path. Team 09's local rehearsal runner and legacy SQL must not be assumed to execute against Neon; see the master flow for current compatibility and release status. Facility measures are calculated from `dw.fact_facility_snapshot`; hostel detail remains in `clean.hostel_occupancy` and has no `dw` base table.
+- The core warehouse is the production PostgreSQL path. Team 09's BigQuery/SQLite SQL and local rehearsal runner are isolated historical/reference artifacts, not part of the Neon runtime. Facility measures are calculated from `dw.fact_facility_snapshot`; hostel detail remains in `clean.hostel_occupancy` and has no `dw` base table.
 - Original team submission notes preserved in [docs/ORIGINAL_SUBMISSION_README.md](docs/ORIGINAL_SUBMISSION_README.md).
 
 ## Run Full Warehouse Pipeline

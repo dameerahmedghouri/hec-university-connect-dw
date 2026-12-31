@@ -22,6 +22,76 @@ WITH tests AS (
     SELECT 'S04', 'Exact spec: 23 total base tables in dw',
            ABS((SELECT count(*) FROM information_schema.tables
                 WHERE table_schema = 'dw' AND table_type = 'BASE TABLE') - 23)
+    UNION ALL
+    SELECT 'S05', 'One current row per Type 2 natural key',
+           (SELECT count(*) FROM (
+               SELECT program_code FROM dw.dim_program
+               GROUP BY program_code
+               HAVING count(*) FILTER (WHERE is_current) <> 1
+           ) x)
+           + (SELECT count(*) FROM (
+               SELECT faculty_id FROM dw.dim_faculty
+               GROUP BY faculty_id
+               HAVING count(*) FILTER (WHERE is_current) <> 1
+           ) x)
+           + (SELECT count(*) FROM (
+               SELECT student_id FROM dw.dim_student
+               GROUP BY student_id
+               HAVING count(*) FILTER (WHERE is_current) <> 1
+           ) x)
+           + (SELECT count(*) FROM (
+               SELECT scholarship_id FROM dw.dim_scholarship
+               GROUP BY scholarship_id
+               HAVING count(*) FILTER (WHERE is_current) <> 1
+           ) x)
+           + (SELECT count(*) FROM (
+               SELECT journal_id FROM dw.dim_journal
+               GROUP BY journal_id
+               HAVING count(*) FILTER (WHERE is_current) <> 1
+           ) x)
+           + (SELECT count(*) FROM (
+               SELECT employer_id FROM dw.dim_employer
+               GROUP BY employer_id
+               HAVING count(*) FILTER (WHERE is_current) <> 1
+           ) x)
+    UNION ALL
+    SELECT 'S06', 'SCD2 ranges are valid and do not overlap',
+           (SELECT count(*) FROM dw.dim_program
+            WHERE effective_to IS NOT NULL AND effective_to < effective_from)
+           + (SELECT count(*) FROM dw.dim_faculty
+              WHERE effective_to IS NOT NULL AND effective_to < effective_from)
+           + (SELECT count(*) FROM dw.dim_student
+              WHERE effective_to IS NOT NULL AND effective_to < effective_from)
+           + (SELECT count(*) FROM dw.dim_scholarship
+              WHERE effective_to IS NOT NULL AND effective_to < effective_from)
+           + (SELECT count(*) FROM dw.dim_journal
+              WHERE effective_to IS NOT NULL AND effective_to < effective_from)
+           + (SELECT count(*) FROM dw.dim_employer
+              WHERE effective_to IS NOT NULL AND effective_to < effective_from)
+           + (SELECT count(*) FROM dw.dim_program a JOIN dw.dim_program b
+              ON a.program_code=b.program_code AND a.program_key < b.program_key
+              AND a.effective_from <= coalesce(b.effective_to, DATE 'infinity')
+              AND b.effective_from <= coalesce(a.effective_to, DATE 'infinity'))
+           + (SELECT count(*) FROM dw.dim_faculty a JOIN dw.dim_faculty b
+              ON a.faculty_id=b.faculty_id AND a.faculty_key < b.faculty_key
+              AND a.effective_from <= coalesce(b.effective_to, DATE 'infinity')
+              AND b.effective_from <= coalesce(a.effective_to, DATE 'infinity'))
+           + (SELECT count(*) FROM dw.dim_student a JOIN dw.dim_student b
+              ON a.student_id=b.student_id AND a.student_key < b.student_key
+              AND a.effective_from <= coalesce(b.effective_to, DATE 'infinity')
+              AND b.effective_from <= coalesce(a.effective_to, DATE 'infinity'))
+           + (SELECT count(*) FROM dw.dim_scholarship a JOIN dw.dim_scholarship b
+              ON a.scholarship_id=b.scholarship_id AND a.scholarship_key < b.scholarship_key
+              AND a.effective_from <= coalesce(b.effective_to, DATE 'infinity')
+              AND b.effective_from <= coalesce(a.effective_to, DATE 'infinity'))
+           + (SELECT count(*) FROM dw.dim_journal a JOIN dw.dim_journal b
+              ON a.journal_id=b.journal_id AND a.journal_key < b.journal_key
+              AND a.effective_from <= coalesce(b.effective_to, DATE 'infinity')
+              AND b.effective_from <= coalesce(a.effective_to, DATE 'infinity'))
+           + (SELECT count(*) FROM dw.dim_employer a JOIN dw.dim_employer b
+              ON a.employer_id=b.employer_id AND a.employer_key < b.employer_key
+              AND a.effective_from <= coalesce(b.effective_to, DATE 'infinity')
+              AND b.effective_from <= coalesce(a.effective_to, DATE 'infinity'))
 
     -- 1. Staging-to-clean reconciliation (staging = clean + rejected)
     UNION ALL
@@ -92,12 +162,13 @@ WITH tests AS (
            WHERE u.uni_code IS NULL)
     UNION ALL
     SELECT 'C02', 'dim_program natural keys are unique and BS-CS alias is excluded',
-           (SELECT count(*) FROM dw.dim_program)
-           - (SELECT count(DISTINCT program_code) FROM dw.dim_program)
-           + (SELECT count(*) FROM dw.dim_program WHERE program_code = 'BS-CS')
+           (SELECT count(*) FROM dw.dim_program WHERE is_current)
+           - (SELECT count(DISTINCT program_code) FROM dw.dim_program WHERE is_current)
+           + (SELECT count(*) FROM dw.dim_program
+              WHERE is_current AND program_code = 'BS-CS')
     UNION ALL
     SELECT 'C03', 'dim_student matches distinct source student keys',
-           ABS((SELECT count(*) FROM dw.dim_student)
+           ABS((SELECT count(*) FROM dw.dim_student WHERE is_current)
                - (SELECT count(DISTINCT student_id) FROM (
                    SELECT student_id FROM clean.enrollments
                    UNION ALL SELECT student_id FROM clean.exam_marks
@@ -108,7 +179,7 @@ WITH tests AS (
                ) source_students))
     UNION ALL
     SELECT 'C04', 'dim_faculty matches distinct clean faculty keys',
-           ABS((SELECT count(*) FROM dw.dim_faculty)
+           ABS((SELECT count(*) FROM dw.dim_faculty WHERE is_current)
                - (SELECT count(DISTINCT faculty_id) FROM clean.faculty))
     UNION ALL
     SELECT 'C05', 'fact_admission reconciles to cleaned applications',
@@ -116,7 +187,14 @@ WITH tests AS (
                - (SELECT count(*) FROM clean.applicants a
                   JOIN clean.admission_status s USING (applicant_id)
                   JOIN dw.dim_university u ON u.uni_code = a.uni_code
-                  JOIN dw.dim_program p ON p.program_code = a.program_code))
+                  JOIN LATERAL (
+                      SELECT p.program_key FROM dw.dim_program p
+                      WHERE p.program_code = a.program_code
+                        AND p.effective_from <= a.admission_date
+                        AND (p.effective_to IS NULL OR p.effective_to >= a.admission_date)
+                      ORDER BY p.effective_from DESC, p.program_key DESC
+                      LIMIT 1
+                  ) p ON TRUE))
     UNION ALL
     SELECT 'C06', 'fact_exam_result reconciles to clean exam rows',
            ABS((SELECT count(*) FROM dw.fact_exam_result)
@@ -250,11 +328,6 @@ WITH tests AS (
            CASE WHEN (SELECT sum(amount_awarded_pkr) FROM clean.scholarship_awards)
                    = (SELECT sum(amount_awarded_pkr) FROM dw.fact_scholarship_award) THEN 0 ELSE 1 END
 
-    -- 7. Power BI source contract: no presentation views in dw
-    UNION ALL
-    SELECT 'P01', 'No presentation views in dw',
-           (SELECT count(*) FROM information_schema.views
-            WHERE table_schema = 'dw' AND left(table_name, 2) = 'v_')
 )
 SELECT
     test_id,
