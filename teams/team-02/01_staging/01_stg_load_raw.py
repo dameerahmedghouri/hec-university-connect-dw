@@ -1,13 +1,16 @@
-"""Team 02 staging: combine raw program CSVs of 5 universities (no cleaning)."""
+"""Team 02 staging: combine discovered raw program CSVs (no cleaning)."""
 from pathlib import Path
 
 import pandas as pd
 
 REPO = Path(__file__).resolve().parents[3]
 SOURCE = REPO / "data" / "universities"
+SOURCE_ROOTS = [
+    SOURCE,
+    *(REPO / "teams").glob("team*/data/raw"),
+]
 OUTPUT = REPO.parent / "team02_output" / "staging"  # outside the repo, never committed
 
-UNIVERSITIES = ["MUET", "KU", "QAU", "NUST", "NED"]
 TABLES = {
     "programs": ["program_code", "program_name", "department", "school_name",
                  "degree_level", "duration_years", "total_credit_hours"],
@@ -25,15 +28,24 @@ def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for table, columns in TABLES.items():
         frames = []
-        for uni in UNIVERSITIES:
-            path = SOURCE / uni / f"{table}.csv"
-            df = read_raw(path)
-            if list(df.columns) != columns:
-                raise ValueError(f"Unexpected columns in {path}: {list(df.columns)}")
-            print(f"{uni:5} {table:20} rows={len(df)}")
-            df.insert(0, "uni_code", uni)  # lineage: source folder
-            df["source_file"] = f"data/universities/{uni}/{table}.csv"
-            frames.append(df)
+        for root in SOURCE_ROOTS:
+            if not root.is_dir():
+                continue
+            for source_dir in sorted(path for path in root.iterdir() if path.is_dir()):
+                path = source_dir / f"{table}.csv"
+                if not path.is_file():
+                    continue
+                df = read_raw(path)
+                if list(df.columns) != columns:
+                    raise ValueError(f"Unexpected columns in {path}: {list(df.columns)}")
+                uni_code = source_dir.name.strip().upper()
+                print(f"{uni_code:5} {table:20} rows={len(df)}")
+                df.insert(0, "uni_code", uni_code)
+                df["source_file"] = path.relative_to(REPO).as_posix()
+                frames.append(df)
+
+        if not frames:
+            raise FileNotFoundError(f"No {table}.csv files found in discovered source folders")
 
         staged = pd.concat(frames, ignore_index=True)
         out_file = OUTPUT / f"stg_{table}.csv"

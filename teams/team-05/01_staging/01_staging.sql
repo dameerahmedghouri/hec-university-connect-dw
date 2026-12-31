@@ -1,5 +1,5 @@
 -- Team 05: Exams & Grades — Canonical PostgreSQL Staging DDL
--- Source CSVs: data/universities/{KU,MUET,NED,NUST,QAU}/
+-- Source CSVs are discovered under the configured raw-data roots.
 CREATE SCHEMA IF NOT EXISTS staging;
 
 -- Team 05: Exams & Grades
