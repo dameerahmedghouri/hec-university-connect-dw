@@ -50,4 +50,3 @@ FROM clean.facilities f
 JOIN dw.dim_university u     ON u.uni_code = f.uni_code
 JOIN dw.dim_facility_type ft ON ft.facility_type_id = f.facility_type_id;
 
--- -----------------------------------------------------------------------------

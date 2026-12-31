@@ -7,34 +7,58 @@ import sqlite3
 from pathlib import Path
 
 TEAM = Path(__file__).resolve().parent
-DATA = TEAM.parents[1] / "data" / "universities"
-UNIS = ("KU", "MUET", "NED", "NUST", "QAU")
+REPO = TEAM.parents[1]
+SOURCE_ROOTS = [
+    REPO / "data" / "universities",
+    *(REPO / "teams").glob("team-*/data/raw"),
+    *(REPO / "teams").glob("team_*/data/raw"),
+]
 TABLES = {
-    "facility_types": ("facility_type_id facility_type_name facility_group unit_name", 8),
-    "facilities": ("snapshot_id facility_type_id year units_available capacity occupied", 32),
-    "hostel_occupancy": ("year hostel_name rooms capacity students_living", 12),
+    "facility_types": "facility_type_id facility_type_name facility_group unit_name",
+    "facilities": "snapshot_id facility_type_id year units_available capacity occupied",
+    "hostel_occupancy": "year hostel_name rooms capacity students_living",
 }
 
 
 def read_sources():
     raw = {}
-    for table, (fields, count) in TABLES.items():
+    for table, fields in TABLES.items():
         raw[table] = []
-        for uni in UNIS:
-            path = DATA / uni / (table + ".csv")
+        discovered_files = []
+        for root in SOURCE_ROOTS:
+            if not root.is_dir():
+                continue
+            for source_dir in sorted(path for path in root.iterdir() if path.is_dir()):
+                path = source_dir / (table + ".csv")
+                if path.is_file():
+                    discovered_files.append((source_dir.name.strip().upper(), path))
+        for uni_code, path in discovered_files:
             with path.open(encoding="utf-8-sig", newline="") as stream:
                 reader = csv.reader(stream, strict=True)
                 if next(reader) != fields.split():
                     raise ValueError(f"Unexpected columns in {path}")
                 rows = list(reader)
-            if len(rows) != count or any(len(row) != len(fields.split()) for row in rows):
-                raise ValueError(f"Unexpected row count or width in {path}")
-            raw[table].extend((uni, *row) for row in rows)
+            if any(len(row) != len(fields.split()) for row in rows):
+                raise ValueError(f"Unexpected row width in {path}")
+            raw[table].extend((uni_code, *row) for row in rows)
+        if not discovered_files:
+            raise FileNotFoundError(f"No {table}.csv files found under configured source roots")
     return raw
 
 
 def scripts():
-    return [p.read_text(encoding="utf-8") for p in sorted(TEAM.glob("[0-9]*/*.sql"))]
+    rehearsal_scripts = {
+        "01_stg_campus.sql",
+        "02_clean_campus.sql",
+        "03_dim_facility_type.sql",
+        "03_fact_facility_snapshot.sql",
+        "04_test_campus.sql",
+    }
+    return [
+        path.read_text(encoding="utf-8")
+        for path in sorted(TEAM.glob("[0-9]*/*.sql"))
+        if path.name in rehearsal_scripts
+    ]
 
 
 def bigquery(raw):
@@ -64,6 +88,7 @@ def local(raw):
         sql = re.sub(r"--[^\n]*", "", sql)
         sql = re.sub(r"CREATE SCHEMA[^;]+;", "", sql)
         sql = sql.replace("CREATE OR REPLACE", "CREATE").replace(" STRING", " TEXT")
+        sql = sql.replace(" CASCADE", "")
         sql = re.sub(r"(t09_stg|t09_dev)\.", r"\1_", sql)
         sql = re.sub(r"SAFE_CAST\((TRIM\(\w+\)) AS INT64\)", r"as_int(\1)", sql)
         for statement in filter(None, map(str.strip, sql.split(";"))):

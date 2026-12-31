@@ -1,5 +1,9 @@
 # HEC Data Warehouse — Team 01: Students & Admissions
 
+> For the current Neon architecture, central pipeline, and release status, see
+> the [integration runbook](../../../INTEGRATION_FLOW.md). Team-local task
+> roles do not replace Core ownership of shared dimensions.
+
 ## Project Overview
 Team 01 is working on the Students & Admissions domain of the HEC Data Warehouse project. The workflow organizes applicant and admission-related source data so it can be prepared, modelled, validated, and used for analysis.
 

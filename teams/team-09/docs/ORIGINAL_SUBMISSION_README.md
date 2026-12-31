@@ -1,6 +1,12 @@
 # Team 09 | Campus & Hostels
 
-Team lead Muhammad Daniyal · HEC University Connect · KU, MUET, NED, NUST and QAU
+> **Archived original-submission instructions.** The SQLite adaptation and
+> BigQuery deployment steps below are not the current production workflow.
+> Use the root [INTEGRATION_FLOW.md](../../../INTEGRATION_FLOW.md) for Neon
+> PostgreSQL setup, current branch ownership, and release status. Team 09
+> integration is managed by Core Team member **[Name / GitHub Handle]**.
+
+Historical sample submission. Its listed source coverage is not a runtime limit.
 
 ## Run on Windows
 
@@ -12,7 +18,11 @@ python teams/team-09/04_tests/test_pipeline.py
 python teams/team-09/run.py --bigquery Team09.sql
 ```
 
-The first command reads the original 15 files under data/universities, runs SQL in memory and prints hostel results in this order — university, year, rooms, beds, residents, vacant beds and occupancy. No pip installs are required. The second tests invalid records and sample ratios. The third writes a new standalone script with all CSV values embedded. Use a fresh filename on subsequent runs.
+The first command discovers available files under the configured raw-data roots,
+runs SQL in memory and prints hostel results in this order — university, year,
+rooms, beds, residents, vacant beds and occupancy. No pip installs are required.
+The second tests invalid records and sample ratios. The third writes a new
+standalone script with all CSV values embedded. Use a fresh filename on subsequent runs.
 
 ## Run in BigQuery
 
