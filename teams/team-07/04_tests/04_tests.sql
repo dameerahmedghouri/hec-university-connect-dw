@@ -1,7 +1,10 @@
 -- Team 07: Scholarships — PostgreSQL Validation Tests (bad_rows must equal 0)
-SELECT 'T07_dim_scholarship_count' AS test, ABS(count(*) - 8) AS bad_rows FROM dw.dim_scholarship
+SELECT 'T07_dim_scholarship_key_unique' AS test,
+       count(*) - count(DISTINCT scholarship_id) AS bad_rows FROM dw.dim_scholarship
 UNION ALL
-SELECT 'T07_fact_scholarship_count', ABS(count(*) - 750) FROM dw.fact_scholarship_award
+SELECT 'T07_fact_scholarship_source_match',
+       ABS((SELECT count(*) FROM dw.fact_scholarship_award)
+           - (SELECT count(*) FROM clean.scholarship_awards))
 UNION ALL
 SELECT 'T07_amount_total_match', CASE WHEN (SELECT sum(amount_awarded_pkr) FROM clean.scholarship_awards) = (SELECT sum(amount_awarded_pkr) FROM dw.fact_scholarship_award) THEN 0 ELSE 1 END
 UNION ALL

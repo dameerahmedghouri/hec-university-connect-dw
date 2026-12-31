@@ -1,5 +1,9 @@
 # Leader Work Plan - Muhammad Daniyal
 
+> Historical Team 09 student-lead work plan. Current integration ownership is
+> assigned to Core Team member **[Name / GitHub Handle]**; see the
+> [master integration flow](../../../INTEGRATION_FLOW.md).
+
 ## Role
 Team lead for Team 09 (Campus & Hostels).
 
