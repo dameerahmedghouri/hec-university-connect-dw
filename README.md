@@ -12,6 +12,8 @@ production candidate is a shared Neon PostgreSQL ROLAP pipeline:
 `staging` → `clean` → `dw`. The primary Power BI model imports only the 23
 `dw` base tables. See the
 [Power BI KPI guide](docs/POWERBI_COMPLETE_KPIS_VERIFIED.pdf).
+Download the shared [Power BI report](datawarehouse.pbix) directly from the
+`main` branch.
 
 Team 09 (Campus & Hostels) and Team 10 (Alumni & Jobs) are managed and
 integrated by the new Core Team member **[Name / GitHub Handle]**. The
