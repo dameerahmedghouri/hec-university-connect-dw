@@ -24,6 +24,9 @@ For the current integrated runbook and release status, see [INTEGRATION_FLOW.md]
 - [03_model/03_dw.sql](03_model/03_dw.sql) — Team facts and indexes; Power BI measures use base tables
 - [04_tests/04_tests.sql](04_tests/04_tests.sql) — Row count, grain, range, and orphan FK tests
 
+## Power BI Report
+- [Download the Power BI report](dashboard/datawarehouse.pbix) from the dashboard folder.
+
 ## Integration Notes
 - The core warehouse is the production PostgreSQL path. Team 10's BigQuery/SQLite SQL and local rehearsal runner are isolated historical/reference artifacts, not part of the Neon runtime. Cleaning standardizes formatted salary values and employment status.
 - Original team submission notes preserved in [docs/ORIGINAL_SUBMISSION_README.md](docs/ORIGINAL_SUBMISSION_README.md).
